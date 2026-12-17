@@ -100,6 +100,9 @@ input[type="password"], input[type="text"], textarea, select {
   font: inherit; width: 100%; padding: 9px 12px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
 }
+/* WebView2 (Windows) adds its own reveal eye, which disappears for good once the
+   Show/Hide button changes the field type. Keep only our button. */
+input::-ms-reveal, input::-ms-clear { display: none; }
 textarea.key { font-size: 0.85rem; resize: vertical; word-break: break-all; }
 .choices { display: grid; gap: 6px; margin: 6px 0 10px 4px; }
 .choice { display: flex; align-items: center; gap: 10px; }
