@@ -38,6 +38,7 @@ impl From<Error> for UiError {
             Error::Corrupt(_) => "corrupt",
             Error::InvalidKey(_) => "invalidKey",
             Error::Cancelled => "cancelled",
+            Error::MixedKeyKinds => "mixedKeyKinds",
         };
         UiError { code, message: e.to_string() }
     }
@@ -117,7 +118,8 @@ struct AppInfo {
     has_key: bool,
     my_public_key: Option<String>,
     contacts: Vec<ContactView>,
-    compression: String,
+    /// Stored UI preferences; the UI validates them and applies defaults.
+    preferences: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
 #[derive(Serialize)]
@@ -152,7 +154,7 @@ fn app_info(state: State<AppState>) -> AppInfo {
         has_key: state.store.has_identity(),
         my_public_key: s.my_public_key.clone(),
         contacts: contact_views(&s.contacts),
-        compression: s.compression,
+        preferences: s.preferences,
     }
 }
 
@@ -174,6 +176,9 @@ async fn import_key(
 ) -> CmdResult<String> {
     let current = current_passphrase.map(secret);
     let id = keys::load_identity(text.trim(), current.as_ref())?;
+    if keys::recipient_kind(&keys::recipient_of(&id)?)? == KeyKind::Ssh {
+        return Err(UiError::new("sshOwnKey", "SSH keys can't be used as your own key"));
+    }
     Ok(state.store.save_identity(&id, &secret(new_passphrase), replace)?)
 }
 
@@ -182,20 +187,20 @@ async fn change_passphrase(state: State<'_, AppState>, old: String, new: String)
     Ok(state.store.change_passphrase(&secret(old), &secret(new))?)
 }
 
-/// The printable backup sheet (contains the secret key in plain text).
+/// The secret key in plain text, for the printable backup page (which the UI composes).
 #[tauri::command]
-async fn backup_sheet(state: State<'_, AppState>, passphrase: String) -> CmdResult<String> {
+async fn reveal_secret_key(state: State<'_, AppState>, passphrase: String) -> CmdResult<String> {
     let id = state.store.unlock_identity(&secret(passphrase))?;
-    Ok(store::backup_text(&id)?)
+    Ok(store::secret_key_text(&id)?)
 }
 
 /// Saves a copy of the passphrase-protected key file wherever the user picks (e.g. a USB stick).
 #[tauri::command]
-async fn export_protected_key(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<String>> {
+async fn export_protected_key(app: AppHandle, state: State<'_, AppState>, title: String) -> CmdResult<Option<String>> {
     let src = state.store.identity_path();
     let picked = blocking({
         let app = app.clone();
-        move || Ok(app.dialog().file().set_title("Save a copy of your protected key").set_file_name("lockbox-key.age").blocking_save_file())
+        move || Ok(app.dialog().file().set_title(title).set_file_name("lockbox-key.age").blocking_save_file())
     })
     .await?;
     let Some(dest) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
@@ -208,7 +213,7 @@ fn add_contact(state: State<AppState>, label: String, key: String, always: bool)
     let key = key.trim().to_owned();
     let label = label.trim().to_owned();
     if label.is_empty() {
-        return Err(UiError::new("invalidInput", "give the key a name"));
+        return Err(UiError::new("missingLabel", "give the key a name"));
     }
     keys::recipient_kind(&key)?;
     let mut s = state.store.load();
@@ -238,11 +243,11 @@ fn set_contact_always(state: State<AppState>, key: String, always: bool) -> CmdR
     Ok(contact_views(&s.contacts))
 }
 
+/// Stores one UI preference (D-021); `null` resets it to the default.
 #[tauri::command]
-fn set_compression(state: State<AppState>, compression: String) -> CmdResult<()> {
-    let c: Compression = compression.parse().map_err(|m| UiError::new("invalidInput", m))?;
+fn set_preference(state: State<AppState>, key: String, value: serde_json::Value) -> CmdResult<()> {
     let mut s = state.store.load();
-    s.compression = c.name().into();
+    s.set_preference(&key, value)?;
     Ok(state.store.save(&s)?)
 }
 
@@ -260,25 +265,27 @@ fn one(p: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
     p.and_then(|p| p.into_path().ok()).map(|p| p.display().to_string())
 }
 
+// Dialog titles and filter names come from the UI, already translated (D-020).
+
 #[tauri::command]
-async fn pick_files(app: AppHandle) -> CmdResult<Vec<String>> {
-    blocking(move || Ok(paths(app.dialog().file().set_title("Choose files to lock").blocking_pick_files()))).await
+async fn pick_files(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
+    blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_files()))).await
 }
 
 #[tauri::command]
-async fn pick_folders(app: AppHandle) -> CmdResult<Vec<String>> {
-    blocking(move || Ok(paths(app.dialog().file().set_title("Choose folders to lock").blocking_pick_folders()))).await
+async fn pick_folders(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
+    blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_folders()))).await
 }
 
 #[tauri::command]
-async fn pick_locked_file(app: AppHandle) -> CmdResult<Option<String>> {
+async fn pick_locked_file(app: AppHandle, title: String, locked_files: String, all_files: String) -> CmdResult<Option<String>> {
     blocking(move || {
         Ok(one(
             app.dialog()
                 .file()
-                .set_title("Choose a locked file")
-                .add_filter("Lockbox files", &["age"])
-                .add_filter("All files", &["*"])
+                .set_title(title)
+                .add_filter(locked_files, &["age"])
+                .add_filter(all_files, &["*"])
                 .blocking_pick_file(),
         ))
     })
@@ -477,7 +484,27 @@ fn decrypt_key(state: &AppState, req: &OpenRequest) -> CmdResult<DecryptKey> {
 struct UnlockResult {
     output: String,
     files: u64,
-    warnings: Vec<String>,
+    warnings: Vec<WarningView>,
+}
+
+/// An unlock warning as data, for the UI to describe in the user's language.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct WarningView {
+    kind: &'static str,
+    path: String,
+    /// The new name, for `renamed`.
+    to: Option<String>,
+}
+
+impl From<&core::Warning> for WarningView {
+    fn from(w: &core::Warning) -> Self {
+        let to = match w {
+            core::Warning::Renamed { to, .. } => Some(to.clone()),
+            _ => None,
+        };
+        WarningView { kind: w.kind(), path: w.path().to_owned(), to }
+    }
 }
 
 #[tauri::command]
@@ -494,7 +521,11 @@ async fn unlock(
     blocking(move || {
         let _guard = guard;
         let s = core::unlock(&opts, &observer)?;
-        Ok(UnlockResult { output: s.output.display().to_string(), files: s.report.files, warnings: s.report.warnings })
+        Ok(UnlockResult {
+            output: s.output.display().to_string(),
+            files: s.report.files,
+            warnings: s.report.warnings.iter().map(WarningView::from).collect(),
+        })
     })
     .await
 }
@@ -568,12 +599,12 @@ pub fn run() {
             create_key,
             import_key,
             change_passphrase,
-            backup_sheet,
+            reveal_secret_key,
             export_protected_key,
             add_contact,
             remove_contact,
             set_contact_always,
-            set_compression,
+            set_preference,
             pick_files,
             pick_folders,
             pick_locked_file,
@@ -602,6 +633,13 @@ mod tests {
         assert_eq!(UiError::from(Error::WrongPassphrase).code, "wrongPassphrase");
         assert_eq!(UiError::from(Error::Corrupt("x".into())).code, "corrupt");
         assert_eq!(UiError::from(Error::Cancelled).code, "cancelled");
+    }
+
+    #[test]
+    fn warnings_become_data() {
+        let w = core::Warning::Renamed { path: "a/CON".into(), to: "a/_CON".into() };
+        assert_eq!(WarningView::from(&w), WarningView { kind: "renamed", path: "a/CON".into(), to: Some("a/_CON".into()) });
+        assert_eq!(UiError::from(Error::MixedKeyKinds).code, "mixedKeyKinds");
     }
 
     #[test]

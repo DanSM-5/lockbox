@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may call Lockbox commands and receive window events (drag and drop).",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "The main window may call Lockbox commands, receive window events (drag and drop) and follow the chosen theme.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-theme"
+  ]
 }
