@@ -2282,7 +2282,7 @@ dependencies = [
 
 [[package]]
 name = "lockbox-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lockbox-core",
  "serde",
@@ -2295,7 +2295,7 @@ dependencies = [
 
 [[package]]
 name = "lockbox-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lockbox-core",
  "tempfile",
@@ -2303,7 +2303,7 @@ dependencies = [
 
 [[package]]
 name = "lockbox-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "age",
  "bzip2",
@@ -2316,7 +2316,7 @@ dependencies = [
 
 [[package]]
 name = "lockbox-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "lockbox-core",
  "tempfile",

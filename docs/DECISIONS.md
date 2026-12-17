@@ -27,6 +27,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-019 | 2026-12-17 | Release targets: Windows MSI, Linux packages, macOS universal dmg, CLI + C library archives | Accepted |
 | D-020 | 2026-12-17 | UI text in per-language dictionaries; English and Spanish; follows the system | Accepted |
 | D-021 | 2026-12-17 | Settings page with generic persisted preferences; theme follows the system | Accepted |
+| D-022 | 2026-12-17 | First release is 1.0.0 | Accepted |
 
 ---
 
@@ -231,4 +232,11 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   compression.
 - **Theme:** light, dark or system (the default). "System" follows the OS and updates live; if
   the system preference can't be read, light is used.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-022 — First release is 1.0.0
+
+- **Decision:** the owner declared the project ready; the first release is tagged `v1.0.0`
+  (D-016's pre-1.0 rule ends here). From now on, versions follow semver from 1.0.0:
+  breaking changes to the file format, CLI or C ABI need a major version.
 - **Agreed by:** project owner, 2026-12-17.
