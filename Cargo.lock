@@ -932,6 +932,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lockbox-cli"
+version = "0.1.0"
+dependencies = [
+ "lockbox-core",
+ "tempfile",
+]
+
+[[package]]
 name = "lockbox-core"
 version = "0.1.0"
 dependencies = [

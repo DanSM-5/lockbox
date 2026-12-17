@@ -1,0 +1,17 @@
+[package]
+name = "lockbox-cli"
+description = "Command-line interface to the Lockbox core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "lockbox"
+path = "src/main.rs"
+
+[dependencies]
+lockbox-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
