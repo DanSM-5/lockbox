@@ -21,6 +21,12 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-013 | 2026-12-17 | App identifier `io.github.DanSM-5.lockbox` | Accepted |
 | D-014 | 2026-12-17 | Linux packages: AppImage, .deb and .rpm | Accepted |
 | D-015 | 2026-12-17 | License: MIT | Accepted |
+| D-016 | 2026-12-17 | Version source of truth: Cargo workspace; pre-1.0 until the owner says so | Accepted |
+| D-017 | 2026-12-17 | Changelog generated from conventional commits by our own script | Accepted |
+| D-018 | 2026-12-17 | Releases: manual workflow, any ref, optional draft release for tags | Accepted |
+| D-019 | 2026-12-17 | Release targets: Windows MSI, Linux packages, macOS universal dmg, CLI + C library archives | Accepted |
+| D-020 | 2026-12-17 | UI text in per-language dictionaries; English and Spanish; follows the system | Accepted |
+| D-021 | 2026-12-17 | Settings page with generic persisted preferences; theme follows the system | Accepted |
 
 ---
 
@@ -167,4 +173,58 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 ## D-015 — License
 
 - **Decision:** MIT, in `LICENSE.md`; all manifests declare `MIT`.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-016 — Versioning
+
+- **Decision:** the root `Cargo.toml` `[workspace.package] version` is the single source of
+  truth for every crate and the app. `tauri.conf.json` has no version of its own (Tauri reads
+  Cargo's). `app/package.json` is kept in sync by `scripts/version.mjs set X.Y.Z`, and
+  `scripts/version.mjs check` (part of `scripts/check.sh`) fails if anything drifts.
+- Releases are git tags `vX.Y.Z` (semver). The project stays on 0.x until the owner declares
+  1.0.0; the script refuses to set 1.0.0 or above without `--allow-major`.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-017 — Changelog
+
+- **Decision:** `scripts/version.mjs set` generates the new version's section of `CHANGELOG.md`
+  from the conventional commits since the previous tag (Features, Fixes, Documentation, …).
+  The release workflow uses that section as the release notes. No external tool.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-018 — Release workflow
+
+- **Decision:** one manually dispatched GitHub workflow. Inputs: any ref (branch, tag or SHA)
+  and a `publish` boolean. It always builds and uploads the artifacts to the run. When
+  `publish` is set **and** the ref is a `vX.Y.Z` tag matching the Cargo version, it creates a
+  **draft** GitHub release with the artifacts attached, marked **pre-release** while the
+  version is below 1.0.0. The owner reviews and publishes it by hand.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-019 — Release targets
+
+- **Decision:** Windows x64 MSI; Linux x64 AppImage, .deb and .rpm; macOS universal .dmg; and
+  archives with the `lockbox` CLI and the C library (`lockbox_ffi` + `lockbox.h`) for each OS.
+- **Not yet:** code signing. Windows shows a SmartScreen warning; macOS needs right-click → Open.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-020 — Internationalisation
+
+- **Decision:** every string the UI shows lives in a per-language dictionary
+  (`app/src/i18n/en.ts`, `es.ts`); English is the reference and other languages must provide
+  every key (checked by the TypeScript compiler). The language follows the system when it is
+  supported, otherwise English, and can be set on the Settings page. The manual is translated
+  too (`docs/manual.es.md`). Adding a language means adding one dictionary and one manual.
+- Backend messages that reach the UI are codes, never English sentences, so the UI can
+  translate them; only technical details (OS error text, paths) are shown as-is.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-021 — Settings and theme
+
+- **Decision:** a Settings page. Preferences are stored generically as key → JSON value in
+  `settings.json`; the UI declares each preference (key, allowed values, default) in one place,
+  so new settings need no backend change. First preferences: language, theme, default
+  compression.
+- **Theme:** light, dark or system (the default). "System" follows the OS and updates live; if
+  the system preference can't be read, light is used.
 - **Agreed by:** project owner, 2026-12-17.
