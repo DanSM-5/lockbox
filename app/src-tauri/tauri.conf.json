@@ -1,0 +1,55 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Lockbox",
+  "version": "0.1.0",
+  "identifier": "io.github.DanSM-5.lockbox",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run build",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Lockbox",
+        "width": 900,
+        "height": 680,
+        "minWidth": 640,
+        "minHeight": 520,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "appimage", "deb", "rpm"],
+    "category": "Utility",
+    "shortDescription": "Lock files and folders into one encrypted file",
+    "longDescription": "Lockbox puts files and folders into one encrypted file (age) and gets them back. Files stay readable with the standard age and tar tools.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["age"],
+        "name": "Lockbox file",
+        "description": "Encrypted Lockbox file",
+        "role": "Viewer",
+        "mimeType": "application/x-age-encrypted"
+      }
+    ],
+    "windows": {
+      "wix": {
+        "language": "en-US"
+      }
+    }
+  }
+}

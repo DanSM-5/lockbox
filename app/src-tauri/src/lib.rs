@@ -1,0 +1,629 @@
+//! Tauri backend: thin commands over lockbox-core. All real work happens in the core; this
+//! layer adds the stored key, saved contacts, native dialogs and one-job-at-a-time control.
+
+mod store;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use lockbox_core::keys::{self, KeyKind};
+use lockbox_core::{
+    self as core, Compression, DecryptKey, EncryptKey, Error, KeyRequirement, Observer, Progress,
+    SecretString,
+};
+use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+use store::{Contact, Store};
+
+/// An error as the UI sees it: a stable code to pick a friendly message, plus details.
+#[derive(Debug, Serialize)]
+pub struct UiError {
+    code: &'static str,
+    message: String,
+}
+
+impl From<Error> for UiError {
+    fn from(e: Error) -> Self {
+        let code = match &e {
+            Error::Io { .. } => "io",
+            Error::InvalidInput(_) => "invalidInput",
+            Error::OutputExists(_) => "outputExists",
+            Error::NotEncrypted => "notEncrypted",
+            Error::WrongKey => "wrongKey",
+            Error::WrongPassphrase => "wrongPassphrase",
+            Error::Corrupt(_) => "corrupt",
+            Error::InvalidKey(_) => "invalidKey",
+            Error::Cancelled => "cancelled",
+        };
+        UiError { code, message: e.to_string() }
+    }
+}
+
+impl UiError {
+    fn new(code: &'static str, message: impl Into<String>) -> Self {
+        UiError { code, message: message.into() }
+    }
+}
+
+type CmdResult<T> = Result<T, UiError>;
+
+pub struct AppState {
+    store: Store,
+    cancel: Arc<AtomicBool>,
+    busy: Arc<AtomicBool>,
+}
+
+/// Marks the app busy for one job; refuses a second concurrent job.
+struct JobGuard(Arc<AtomicBool>);
+
+impl JobGuard {
+    fn start(state: &AppState) -> CmdResult<Self> {
+        if state.busy.swap(true, Ordering::SeqCst) {
+            return Err(UiError::new("busy", "another job is still running"));
+        }
+        state.cancel.store(false, Ordering::SeqCst);
+        Ok(JobGuard(state.busy.clone()))
+    }
+}
+
+impl Drop for JobGuard {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Forwards core progress to the UI over a Tauri channel.
+struct ChannelObserver {
+    channel: Channel<ProgressMsg>,
+    cancel: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Serialize)]
+struct ProgressMsg {
+    done: u64,
+    total: u64,
+    current: String,
+}
+
+impl Observer for ChannelObserver {
+    fn progress(&self, p: &Progress) {
+        let _ = self.channel.send(ProgressMsg { done: p.done, total: p.total, current: p.current.clone() });
+    }
+    fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+}
+
+fn secret(s: String) -> SecretString {
+    SecretString::from(s)
+}
+
+/// Runs blocking work off the async runtime's threads.
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + 'static) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| UiError::new("internal", e.to_string()))?
+}
+
+// ---------- app & keys ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AppInfo {
+    version: &'static str,
+    config_dir: String,
+    has_key: bool,
+    my_public_key: Option<String>,
+    contacts: Vec<ContactView>,
+    compression: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ContactView {
+    label: String,
+    key: String,
+    always: bool,
+    kind: &'static str,
+    fingerprint: String,
+}
+
+fn contact_views(contacts: &[Contact]) -> Vec<ContactView> {
+    contacts
+        .iter()
+        .map(|c| ContactView {
+            label: c.label.clone(),
+            key: c.key.clone(),
+            always: c.always,
+            kind: keys::recipient_kind(&c.key).map(KeyKind::name).unwrap_or("invalid"),
+            fingerprint: keys::fingerprint(&c.key),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn app_info(state: State<AppState>) -> AppInfo {
+    let s = state.store.load();
+    AppInfo {
+        version: core::VERSION,
+        config_dir: state.store.dir().display().to_string(),
+        has_key: state.store.has_identity(),
+        my_public_key: s.my_public_key.clone(),
+        contacts: contact_views(&s.contacts),
+        compression: s.compression,
+    }
+}
+
+#[tauri::command]
+async fn create_key(state: State<'_, AppState>, passphrase: String) -> CmdResult<String> {
+    let pair = keys::generate(KeyKind::PostQuantum)?;
+    Ok(state.store.save_identity(&pair.identity, &secret(passphrase), false)?)
+}
+
+/// Imports an existing secret key (plain, or protected with `current_passphrase`) and stores
+/// it protected with `new_passphrase`.
+#[tauri::command]
+async fn import_key(
+    state: State<'_, AppState>,
+    text: String,
+    current_passphrase: Option<String>,
+    new_passphrase: String,
+    replace: bool,
+) -> CmdResult<String> {
+    let current = current_passphrase.map(secret);
+    let id = keys::load_identity(text.trim(), current.as_ref())?;
+    Ok(state.store.save_identity(&id, &secret(new_passphrase), replace)?)
+}
+
+#[tauri::command]
+async fn change_passphrase(state: State<'_, AppState>, old: String, new: String) -> CmdResult<()> {
+    Ok(state.store.change_passphrase(&secret(old), &secret(new))?)
+}
+
+/// The printable backup sheet (contains the secret key in plain text).
+#[tauri::command]
+async fn backup_sheet(state: State<'_, AppState>, passphrase: String) -> CmdResult<String> {
+    let id = state.store.unlock_identity(&secret(passphrase))?;
+    Ok(store::backup_text(&id)?)
+}
+
+/// Saves a copy of the passphrase-protected key file wherever the user picks (e.g. a USB stick).
+#[tauri::command]
+async fn export_protected_key(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let src = state.store.identity_path();
+    let picked = blocking({
+        let app = app.clone();
+        move || Ok(app.dialog().file().set_title("Save a copy of your protected key").set_file_name("lockbox-key.age").blocking_save_file())
+    })
+    .await?;
+    let Some(dest) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    std::fs::copy(&src, &dest).map_err(|e| Error::Io { path: Some(dest.clone()), source: e })?;
+    Ok(Some(dest.display().to_string()))
+}
+
+#[tauri::command]
+fn add_contact(state: State<AppState>, label: String, key: String, always: bool) -> CmdResult<Vec<ContactView>> {
+    let key = key.trim().to_owned();
+    let label = label.trim().to_owned();
+    if label.is_empty() {
+        return Err(UiError::new("invalidInput", "give the key a name"));
+    }
+    keys::recipient_kind(&key)?;
+    let mut s = state.store.load();
+    if s.contacts.iter().any(|c| c.key == key) || s.my_public_key.as_deref() == Some(key.as_str()) {
+        return Err(UiError::new("duplicate", "this key is already saved"));
+    }
+    s.contacts.push(Contact { label, key, always });
+    state.store.save(&s)?;
+    Ok(contact_views(&s.contacts))
+}
+
+#[tauri::command]
+fn remove_contact(state: State<AppState>, key: String) -> CmdResult<Vec<ContactView>> {
+    let mut s = state.store.load();
+    s.contacts.retain(|c| c.key != key);
+    state.store.save(&s)?;
+    Ok(contact_views(&s.contacts))
+}
+
+#[tauri::command]
+fn set_contact_always(state: State<AppState>, key: String, always: bool) -> CmdResult<Vec<ContactView>> {
+    let mut s = state.store.load();
+    for c in s.contacts.iter_mut().filter(|c| c.key == key) {
+        c.always = always;
+    }
+    state.store.save(&s)?;
+    Ok(contact_views(&s.contacts))
+}
+
+#[tauri::command]
+fn set_compression(state: State<AppState>, compression: String) -> CmdResult<()> {
+    let c: Compression = compression.parse().map_err(|m| UiError::new("invalidInput", m))?;
+    let mut s = state.store.load();
+    s.compression = c.name().into();
+    Ok(state.store.save(&s)?)
+}
+
+// ---------- dialogs ----------
+
+fn paths(v: Option<Vec<tauri_plugin_dialog::FilePath>>) -> Vec<String> {
+    v.unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| p.into_path().ok())
+        .map(|p| p.display().to_string())
+        .collect()
+}
+
+fn one(p: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
+    p.and_then(|p| p.into_path().ok()).map(|p| p.display().to_string())
+}
+
+#[tauri::command]
+async fn pick_files(app: AppHandle) -> CmdResult<Vec<String>> {
+    blocking(move || Ok(paths(app.dialog().file().set_title("Choose files to lock").blocking_pick_files()))).await
+}
+
+#[tauri::command]
+async fn pick_folders(app: AppHandle) -> CmdResult<Vec<String>> {
+    blocking(move || Ok(paths(app.dialog().file().set_title("Choose folders to lock").blocking_pick_folders()))).await
+}
+
+#[tauri::command]
+async fn pick_locked_file(app: AppHandle) -> CmdResult<Option<String>> {
+    blocking(move || {
+        Ok(one(
+            app.dialog()
+                .file()
+                .set_title("Choose a locked file")
+                .add_filter("Lockbox files", &["age"])
+                .add_filter("All files", &["*"])
+                .blocking_pick_file(),
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn pick_folder(app: AppHandle, title: String, start: Option<String>) -> CmdResult<Option<String>> {
+    blocking(move || {
+        let mut d = app.dialog().file().set_title(title);
+        if let Some(s) = start {
+            d = d.set_directory(s);
+        }
+        Ok(one(d.blocking_pick_folder()))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn pick_save_file(app: AppHandle, title: String, dir: String, name: String) -> CmdResult<Option<String>> {
+    blocking(move || Ok(one(app.dialog().file().set_title(title).set_directory(dir).set_file_name(name).blocking_save_file())))
+        .await
+}
+
+// ---------- lock ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Item {
+    path: String,
+    name: String,
+    is_dir: bool,
+    size: u64,
+    files: u64,
+}
+
+fn measure(p: &Path) -> (u64, u64) {
+    let Ok(meta) = std::fs::symlink_metadata(p) else { return (0, 0) };
+    if meta.is_file() {
+        return (meta.len(), 1);
+    }
+    if !meta.is_dir() {
+        return (0, 0);
+    }
+    let mut total = (0, 0);
+    for e in std::fs::read_dir(p).into_iter().flatten().flatten() {
+        let (s, f) = measure(&e.path());
+        total.0 += s;
+        total.1 += f;
+    }
+    total
+}
+
+/// Names and sizes of the selected items (folders are measured recursively).
+#[tauri::command]
+async fn describe(paths: Vec<String>) -> CmdResult<Vec<Item>> {
+    blocking(move || {
+        Ok(paths
+            .into_iter()
+            .map(|path| {
+                let p = PathBuf::from(&path);
+                let (size, files) = measure(&p);
+                Item {
+                    name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone()),
+                    is_dir: p.is_dir(),
+                    path,
+                    size,
+                    files,
+                }
+            })
+            .collect())
+    })
+    .await
+}
+
+#[derive(Serialize)]
+struct Suggestion {
+    dir: String,
+    name: String,
+}
+
+/// Where to save a new locked file by default: next to the first item, with a name that is free.
+#[tauri::command]
+fn suggest_output(inputs: Vec<String>, compression: String) -> CmdResult<Suggestion> {
+    let c: Compression = compression.parse().map_err(|m| UiError::new("invalidInput", m))?;
+    let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
+    let dir = inputs
+        .first()
+        .and_then(|p| p.parent())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| UiError::new("invalidInput", "nothing selected"))?;
+    let name = core::naming::locked_file_name(&core::naming::suggest_base_name(&inputs), c, "age");
+    let free = core::naming::unique_path(&dir, &name);
+    Ok(Suggestion {
+        dir: dir.display().to_string(),
+        name: free.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name),
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LockRequest {
+    inputs: Vec<String>,
+    output: String,
+    compression: String,
+    /// Public keys to lock for (may include the person's own key).
+    recipients: Vec<String>,
+    /// Lock with a passphrase instead of keys.
+    passphrase: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LockResult {
+    output: String,
+    files: u64,
+    bytes_in: u64,
+    bytes_out: u64,
+}
+
+#[tauri::command]
+async fn lock(state: State<'_, AppState>, req: LockRequest, on_progress: Channel<ProgressMsg>) -> CmdResult<LockResult> {
+    let guard = JobGuard::start(&state)?;
+    let compression: Compression = req.compression.parse().map_err(|m| UiError::new("invalidInput", m))?;
+    let key = match req.passphrase {
+        Some(p) => EncryptKey::Passphrase(secret(p)),
+        None => EncryptKey::Recipients(req.recipients),
+    };
+    let mut opts = core::LockOptions::new(
+        req.inputs.into_iter().map(PathBuf::from).collect(),
+        PathBuf::from(req.output),
+        key,
+    );
+    opts.compression = compression;
+    let observer = ChannelObserver { channel: on_progress, cancel: state.cancel.clone() };
+    blocking(move || {
+        let _guard = guard;
+        let s = core::lock(&opts, &observer)?;
+        Ok(LockResult { output: s.output.display().to_string(), files: s.files, bytes_in: s.bytes_in, bytes_out: s.bytes_out })
+    })
+    .await
+}
+
+// ---------- unlock ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FileInfo {
+    name: String,
+    dir: String,
+    needs: &'static str,
+    size: u64,
+}
+
+#[tauri::command]
+async fn inspect_file(path: String) -> CmdResult<FileInfo> {
+    blocking(move || {
+        let p = PathBuf::from(&path);
+        let i = core::inspect(&p)?;
+        Ok(FileInfo {
+            name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            dir: p.parent().map(|d| d.display().to_string()).unwrap_or_default(),
+            needs: match i.requirement {
+                KeyRequirement::Identity => "key",
+                KeyRequirement::Passphrase => "passphrase",
+            },
+            size: i.size,
+        })
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenRequest {
+    path: String,
+    /// The file's passphrase (passphrase-locked files).
+    passphrase: Option<String>,
+    /// The passphrase of the person's stored key (key-locked files).
+    key_passphrase: Option<String>,
+}
+
+fn decrypt_key(state: &AppState, req: &OpenRequest) -> CmdResult<DecryptKey> {
+    if let Some(p) = &req.passphrase {
+        return Ok(DecryptKey::Passphrase(secret(p.clone())));
+    }
+    if !state.store.has_identity() {
+        return Err(UiError::new("noKey", "you don't have a key yet"));
+    }
+    let pass = req.key_passphrase.clone().ok_or_else(|| UiError::new("wrongPassphrase", "passphrase needed"))?;
+    Ok(DecryptKey::Identities(vec![state.store.unlock_identity(&secret(pass))?]))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UnlockResult {
+    output: String,
+    files: u64,
+    warnings: Vec<String>,
+}
+
+#[tauri::command]
+async fn unlock(
+    state: State<'_, AppState>,
+    req: OpenRequest,
+    dest: String,
+    on_progress: Channel<ProgressMsg>,
+) -> CmdResult<UnlockResult> {
+    let guard = JobGuard::start(&state)?;
+    let key = decrypt_key(&state, &req)?;
+    let opts = core::UnlockOptions::new(PathBuf::from(&req.path), PathBuf::from(dest), key);
+    let observer = ChannelObserver { channel: on_progress, cancel: state.cancel.clone() };
+    blocking(move || {
+        let _guard = guard;
+        let s = core::unlock(&opts, &observer)?;
+        Ok(UnlockResult { output: s.output.display().to_string(), files: s.report.files, warnings: s.report.warnings })
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ListEntry {
+    path: String,
+    is_dir: bool,
+    size: u64,
+}
+
+/// Lists the contents (and verifies the whole file).
+#[tauri::command]
+async fn list_contents(state: State<'_, AppState>, req: OpenRequest, on_progress: Channel<ProgressMsg>) -> CmdResult<Vec<ListEntry>> {
+    let guard = JobGuard::start(&state)?;
+    let key = decrypt_key(&state, &req)?;
+    let observer = ChannelObserver { channel: on_progress, cancel: state.cancel.clone() };
+    blocking(move || {
+        let _guard = guard;
+        Ok(core::list(Path::new(&req.path), &key, &observer)?
+            .into_iter()
+            .map(|e| ListEntry { path: e.path, is_dir: e.kind == core::EntryKind::Dir, size: e.size })
+            .collect())
+    })
+    .await
+}
+
+#[tauri::command]
+fn cancel_job(state: State<AppState>) {
+    state.cancel.store(true, Ordering::SeqCst);
+}
+
+/// Shows a file or folder in the system file manager.
+#[tauri::command]
+fn open_path(path: String) -> CmdResult<()> {
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(program)
+        .arg(&path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| UiError::new("io", format!("couldn't open {path}: {e}")))
+}
+
+/// Paths given on the command line (e.g. double-clicking a .age file), for the UI to pick up.
+#[tauri::command]
+fn startup_files() -> Vec<String> {
+    std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).exists()).collect()
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dir = app.path().app_config_dir()?;
+            app.manage(AppState {
+                store: Store::new(dir),
+                cancel: Arc::new(AtomicBool::new(false)),
+                busy: Arc::new(AtomicBool::new(false)),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            app_info,
+            create_key,
+            import_key,
+            change_passphrase,
+            backup_sheet,
+            export_protected_key,
+            add_contact,
+            remove_contact,
+            set_contact_always,
+            set_compression,
+            pick_files,
+            pick_folders,
+            pick_locked_file,
+            pick_folder,
+            pick_save_file,
+            describe,
+            suggest_output,
+            lock,
+            inspect_file,
+            unlock,
+            list_contents,
+            cancel_job,
+            open_path,
+            startup_files,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Lockbox");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn errors_map_to_stable_codes() {
+        assert_eq!(UiError::from(Error::WrongPassphrase).code, "wrongPassphrase");
+        assert_eq!(UiError::from(Error::Corrupt("x".into())).code, "corrupt");
+        assert_eq!(UiError::from(Error::Cancelled).code, "cancelled");
+    }
+
+    #[test]
+    fn measures_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("a")).unwrap();
+        std::fs::write(dir.path().join("a/x"), b"12345").unwrap();
+        std::fs::write(dir.path().join("y"), b"123").unwrap();
+        assert_eq!(measure(dir.path()), (8, 2));
+    }
+
+    #[test]
+    fn job_guard_allows_one_job() {
+        let state = AppState {
+            store: Store::new(PathBuf::from("/nonexistent")),
+            cancel: Arc::new(AtomicBool::new(true)),
+            busy: Arc::new(AtomicBool::new(false)),
+        };
+        let g = JobGuard::start(&state).unwrap();
+        assert!(!state.cancel.load(Ordering::SeqCst), "a new job clears an old cancel");
+        assert!(JobGuard::start(&state).is_err());
+        drop(g);
+        assert!(JobGuard::start(&state).is_ok());
+    }
+}
