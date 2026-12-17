@@ -1,0 +1,17 @@
+[package]
+name = "lockbox-ffi"
+description = "C ABI for the Lockbox core (decision D-009)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "lockbox_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+lockbox-core.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

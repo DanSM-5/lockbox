@@ -953,6 +953,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lockbox-ffi"
+version = "0.1.0"
+dependencies = [
+ "lockbox-core",
+ "tempfile",
+]
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
