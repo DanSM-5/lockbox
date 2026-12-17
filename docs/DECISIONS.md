@@ -8,7 +8,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 |---|---|---|---|
 | D-001 | 2026-12-17 | Core in Rust, exposed through a C ABI | Accepted |
 | D-002 | 2026-12-17 | age is the first encryption protocol; OpenPGP later | Accepted |
-| D-003 | 2026-12-17 | Pipeline is tar (PAX) → compress → encrypt, named `name.tar.<comp>.age` | Accepted |
+| D-003 | 2026-12-17 | Pipeline is tar → compress → encrypt, named `name.tar.<comp>.age` (GNU tar format, see amendment) | Accepted |
 | D-004 | 2026-12-17 | Compression: gzip (default), xz, zstd, bzip2, none. zip, 7z and lzma dropped | Accepted |
 | D-005 | 2026-12-17 | Key model: each user's own key + a family recovery key on every file | Accepted |
 | D-006 | 2026-12-17 | Product name: Lockbox | Accepted |
@@ -49,6 +49,10 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   every layer (`Photos.tar.gz.age`) so `age -d … | tar -x…` recovers it without Lockbox.
   Decryption detects formats by magic bytes, never by extension.
 - **Why:** the "readable with standard tools" requirement.
+- **Amended (2026-12-17):** the implementation writes the **GNU** tar format rather than PAX,
+  because that is what the `tar` crate produces for long names. GNU tar, bsdtar and Windows'
+  `tar.exe` all read it, and the interop tests confirm it with GNU tar. Switching to PAX would
+  mean writing PAX headers by hand; raise it if strict POSIX output matters.
 
 ## D-004 — Compression options
 

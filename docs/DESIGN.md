@@ -157,7 +157,9 @@ Functions: `lb_keygen`, `lb_recipient_of`, `lb_lock`, `lb_unlock`, `lb_list`, `l
 
 ## 4. File format and extensions
 
-The pipeline is **tar (PAX) → compress → encrypt**. The output name encodes every layer, so
+The pipeline is **tar → compress → encrypt**. Archives use the GNU tar format (long names via GNU
+extension headers, as written by the `tar` crate), which GNU tar, bsdtar and Windows' `tar.exe`
+all read. The output name encodes every layer, so
 standard tools can undo it from right to left:
 
 | Compression | age output | Decrypt with standard tools |
@@ -197,9 +199,10 @@ for age, OpenPGP packet tags for gpg; after decrypting, `1f 8b` (gzip), `fd 37 7
 
 age is the friendliest choice here; the UI should lean on what it offers:
 
-- **Generate key**: writes an X25519 identity (`AGE-SECRET-KEY-1…`) to the app's config dir
-  (`%APPDATA%\Lockbox\` / `$XDG_CONFIG_HOME/lockbox/` / `~/Library/Application Support/Lockbox/`)
-  and shows the public recipient (`age1…`) with a Copy button.
+- **Generate key**: a post-quantum identity (`AGE-SECRET-KEY-PQ-1…`, D-012) stored as
+  `identity.age` in the app's config dir (`%APPDATA%\io.github.DanSM-5.lockbox\`,
+  `~/.config/io.github.DanSM-5.lockbox/`, D-013), with the public key (`age1pq1…`) shown with a
+  Copy button.
 - **Protect the key with a passphrase**: store the identity as a passphrase-encrypted age file.
   This is still compatible: `age -d -i identity.age …` prompts for the passphrase.
 - **Passphrase-only mode** (`age -p`): no key files at all — often the best fit for parents.
@@ -208,8 +211,10 @@ age is the friendliest choice here; the UI should lean on what it offers:
   key" from permanent data loss into a phone call.
 - **Import**: existing age identities, `age1…` recipients, and SSH keys (`ssh-ed25519`, `ssh-rsa`),
   which age supports natively.
-- **Backup prompt** after key generation: export a printable PDF/page with the secret key as text +
-  QR code and the exact CLI recovery commands from §4. Nag (gently) until a backup is confirmed.
+- **Backup** right after key generation: a printable page with the secret key and the CLI
+  recovery commands from §4 (the ~2,000-character post-quantum public key is left out; `age-keygen
+  -y` recreates it). Also "Save protected copy" of `identity.age`. *Not built yet:* a QR code,
+  and reminders until a backup is confirmed.
 - **OpenPGP (phase 2)**: generate/import via the pure-Rust `pgp` crate (no system GnuPG needed;
   avoids Sequoia's LGPL + Nettle build on Windows). Offer "Export public/secret key (.asc)" so the
   user can `gpg --import` and decrypt with stock `gpg`. Optionally detect an installed `gpg` and
@@ -228,9 +233,11 @@ age is the friendliest choice here; the UI should lean on what it offers:
    into place once the whole stream has been verified. A corrupt file then produces *nothing*, not
    a partial tree.
 5. **No silent overwrite** — default to `dest/<archive-name>/`, add `(2)` on collision.
-6. **Optional verify-after-lock** — re-read and decrypt to `/dev/null`-equivalent to prove the
-   output is good before telling the user "done" (cheap peace of mind for backups).
-7. **Zeroize secrets** in memory (`secrecy`/`zeroize` crates); never log keys or passphrases.
+6. **Verify** — "See what's inside" on the Unlock screen reads and authenticates the whole file
+   without writing anything. *Not built yet:* an automatic verify-after-lock option.
+7. **Zeroize secrets** in memory: the core keeps keys and passphrases in `SecretString`
+   (zeroized on drop); never log them. Limitation: passphrases typed in the UI pass through the
+   webview's JavaScript strings, which can't be zeroized.
 8. **Don't offer "securely delete originals"** — not reliable on SSDs/journaled filesystems;
    misleading for this audience.
 
@@ -315,15 +322,16 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 | OS | Format | Notes |
 |---|---|---|
 | Windows | **MSI** (primary, WiX) + MSIX (optional) | See D-007. MSI: per-user (no admin) and per-machine variants, deployable via GPO/Intune, app-local MSVC runtime, `.age` association, Start-menu shortcut. Both code-signed. |
-| Linux | Flatpak (preferred) and/or AppImage | Flatpak gets portals for free; AppImage is a single file for parents to double-click. |
+| Linux | AppImage, .deb, .rpm (D-014) | AppImage bundles WebKitGTK and runs on any distro; .deb/.rpm use the system WebKitGTK. Flatpak would need a separate manifest. |
 | macOS | `.dmg` (optional) | Tauri builds it; needs notarization if distributed. |
 
 ## 11. Phases
 
-1. **Core + CLI, age only**: tar/compress/encrypt pipeline, safe extraction, keygen, interop tests.
-2. **FFI + header + C smoke test.**
-3. **Tauri app**: Home, Lock, Unlock, Keys (generate/import/backup), Help, progress & cancel.
-4. **Packaging** for Windows and Linux; icon set; file association.
+1. ✅ **Core + CLI, age only**: tar/compress/encrypt pipeline, safe extraction, keygen, interop tests.
+2. ✅ **FFI + header + C smoke test.**
+3. ✅ **Tauri app**: Home, Lock, Unlock, Keys (generate/import/backup), Help, progress & cancel.
+4. ⏳ **Packaging**: bundle config, icons and `.age` association are in place; MSI and Linux
+   packages still need building and testing on each OS, plus code signing.
 5. **OpenPGP backend**, context-menu integration, optional macOS.
 
 ## 12. Decisions
