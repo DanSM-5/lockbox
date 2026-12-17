@@ -10,18 +10,28 @@ const state = {
   file: null as FileInfo | null,
   dest: "",
   error: null as unknown,
+  /** What's typed in the passphrase box; kept while the person stays on this screen. */
+  secret: "",
 };
+
+/** Forgets the typed passphrase. Called when leaving the Unlock screen. */
+export function forgetUnlockSecret(): void {
+  state.secret = "";
+}
 
 let rerender: (() => void) | null = null;
 
 /** Opens a file for unlocking (from the picker, drag and drop or a double-click). */
 export async function openForUnlock(path: string): Promise<void> {
+  const needed = state.file?.needs;
   state.path = path;
   state.file = null;
   state.error = null;
   try {
     state.file = await api.inspectFile(path);
     state.dest = state.file.dir;
+    // A different kind of passphrase is needed: what was typed can't be right.
+    if (state.file.needs !== needed) state.secret = "";
   } catch (e) {
     state.error = e;
   }
@@ -70,6 +80,13 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
     const f = passwordField(t("unlock.keyPassphrase"), "key-pass");
     secret = f.input;
     keyCard.append(h("p", { class: "muted" }, t("unlock.lockedWithKey")), f.field);
+  }
+  if (secret) {
+    const input = secret;
+    input.value = state.secret;
+    input.addEventListener("input", () => {
+      state.secret = input.value;
+    });
   }
   root.append(keyCard);
 
@@ -145,6 +162,7 @@ async function run<T>(
 function showUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
   state.file = null;
   state.path = "";
+  state.secret = "";
   const warnings = r.warnings.length
     ? h(
         "details",

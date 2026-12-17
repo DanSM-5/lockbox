@@ -14,7 +14,7 @@ import { renderHome } from "./views/home.ts";
 import { renderKeys } from "./views/keys.ts";
 import { addToLock, renderLock } from "./views/lock.ts";
 import { renderSettings } from "./views/settings.ts";
-import { openForUnlock, renderUnlock } from "./views/unlock.ts";
+import { forgetUnlockSecret, openForUnlock, renderUnlock } from "./views/unlock.ts";
 
 const ROUTES: readonly Route[] = ["home", "lock", "unlock", "keys", "backup", "settings", "help"];
 const main = document.getElementById("app")!;
@@ -41,6 +41,7 @@ function currentRoute(): Route {
 
 function render(): void {
   const route = currentRoute();
+  if (route !== "unlock") forgetUnlockSecret();
   main.replaceChildren();
   for (const a of document.querySelectorAll<HTMLAnchorElement>("nav a")) {
     a.toggleAttribute("aria-current", a.getAttribute("href") === `#${route}`);
