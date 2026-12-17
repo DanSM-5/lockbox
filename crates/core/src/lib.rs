@@ -196,6 +196,7 @@ pub fn list(input: &Path, key: &DecryptKey, observer: &dyn Observer) -> Result<V
     let mut plain = open_plaintext(input, key, &tracker)?;
     let entries = archive::list(&mut plain, &tracker)?;
     std::io::copy(&mut plain, &mut std::io::sink()).map_err(archive::corrupt)?;
+    tracker.check_cancel().map_err(archive::corrupt)?;
     tracker.finish();
     Ok(entries)
 }

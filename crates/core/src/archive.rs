@@ -241,6 +241,7 @@ pub(crate) fn list<R: Read>(input: R, tracker: &Tracker) -> Result<Vec<EntryInfo
         tracker.check_cancel()?;
         let mut entry = entry.map_err(corrupt)?;
         let path = String::from_utf8_lossy(&entry.path_bytes()).trim_end_matches('/').to_owned();
+        tracker.set_current(&path);
         let kind = match entry.header().entry_type() {
             tar::EntryType::Directory => EntryKind::Dir,
             tar::EntryType::Regular | tar::EntryType::Continuous => EntryKind::File,
