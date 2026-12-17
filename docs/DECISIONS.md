@@ -1,0 +1,127 @@
+# Decision log
+
+Every significant decision is recorded here: what was decided, why, and what was rejected.
+Entries are never deleted; if a decision changes, mark the old one **Superseded by D-NNN** and
+add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index of *choices*.
+
+| ID | Date | Decision | Status |
+|---|---|---|---|
+| D-001 | 2026-12-17 | Core in Rust, exposed through a C ABI | Accepted |
+| D-002 | 2026-12-17 | age is the first encryption protocol; OpenPGP later | Accepted |
+| D-003 | 2026-12-17 | Pipeline is tar (PAX) → compress → encrypt, named `name.tar.<comp>.age` | Accepted |
+| D-004 | 2026-12-17 | Compression: gzip (default), xz, zstd, bzip2, none. zip, 7z and lzma dropped | Accepted |
+| D-005 | 2026-12-17 | Key model: each user's own key + a family recovery key on every file | Accepted |
+| D-006 | 2026-12-17 | Product name: Lockbox | Accepted |
+| D-007 | 2026-12-17 | Windows installers: MSI (primary) and MSIX (optional) | Accepted |
+| D-008 | 2026-12-17 | UI: Tauri 2 + vanilla TypeScript 7, no framework or bundler | Accepted |
+| D-009 | 2026-12-17 | Keep the C ABI (`lockbox-ffi`) for future frontends | Accepted |
+| D-010 | 2026-12-17 | Dependencies: minimal, bundled into the binary, all tracked | Accepted |
+| D-011 | 2026-12-17 | User manual is `docs/manual.md`, shown in an in-app Help screen | Accepted |
+
+---
+
+## D-001 — Core in Rust, exposed through a C ABI
+
+- **Decision:** `lockbox-core` is a Rust library with no UI or FFI code. `lockbox-ffi` wraps it in
+  an `extern "C"` API; `cbindgen` generates `include/lockbox.h`. That header is the only contract
+  for any frontend written in another language.
+- **Why:** mature age implementation (`age` crate), pure-Rust crates for tar and all codecs,
+  clean C ABI with no embedded runtime, memory safety when parsing untrusted archives,
+  cross-compiles to Windows from WSL.
+- **Rejected:** Go (c-shared embeds a runtime; poor as an FFI library), C/C++ (unsafe parsing,
+  more dependency work).
+
+## D-002 — age first, OpenPGP later
+
+- **Decision:** ship with age (X25519 keys, passphrase mode, SSH keys). Add OpenPGP as a second
+  `CipherBackend`, using the pure-Rust `pgp` crate.
+- **Why:** age is simpler for users and has no keyring/trust model to explain.
+- **Rejected for now:** Sequoia (LGPL + Nettle build on Windows), shelling out to GnuPG as a
+  requirement.
+
+## D-003 — tar → compress → encrypt
+
+- **Decision:** archives are PAX tar, optionally compressed, then encrypted. The file name lists
+  every layer (`Photos.tar.gz.age`) so `age -d … | tar -x…` recovers it without Lockbox.
+  Decryption detects formats by magic bytes, never by extension.
+- **Why:** the "readable with standard tools" requirement.
+
+## D-004 — Compression options
+
+- **Decision:** gzip ("Standard", default), xz ("Smaller"), zstd ("Faster"), none; bzip2 under
+  Advanced.
+- **Dropped:** zip and 7z (archive formats, not stream compressors: `.tar.zip` is not a format
+  `tar` reads, and 7z can't be piped), lzma (legacy container superseded by xz).
+- **Added:** zstd.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-005 — Key model
+
+- **Decision:** each person has their own age key (stored passphrase-protected in the app's
+  config folder). Every file is also encrypted to a **family recovery key** held by the project
+  owner, so a lost key is recoverable. Passphrase-only mode remains available as an option.
+  Key generation ends with a printable backup (key text, QR code, CLI recovery commands).
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-006 — Name
+
+- **Decision:** the product is called **Lockbox** (crates `lockbox-core`, `lockbox-ffi`,
+  `lockbox-cli`; C prefix `lb_`).
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-007 — Windows installers: MSI and MSIX
+
+- **Decision:** build an **MSI with WiX Toolset** as the primary Windows installer, and an MSIX
+  as an optional second package. Inno Setup `.exe` is dropped.
+- **Why:** MSI works everywhere MSIX is awkward: it needs no sideloading trust for a
+  self-signed certificate, it can be deployed by Group Policy/Intune, it installs cleanly on
+  locked-down or older Windows 10 builds, and it can register the `.age` file association and
+  Explorer context menu without MSIX's restrictions. MSIX stays available for clean
+  updates/uninstall and the Microsoft Store.
+- **How:** WiX v5+ (`wix build`) on Windows/CI. It packages the app folder plus app-local
+  MSVC runtime DLLs, a Start-menu shortcut and the `.age` association. Offer per-user
+  install (no admin prompt; best for parents) and per-machine install (for managed
+  machines). Both packages are code-signed to avoid SmartScreen warnings. `msitools`/`wixl` can
+  build a simpler MSI from Linux if a Windows build host is ever unavailable.
+- **Requested by:** project owner, 2026-12-17.
+
+## D-008 — UI: Tauri + vanilla TypeScript 7
+
+- **Decision:** the desktop app is Tauri 2. The UI is plain TypeScript + HTML/CSS with no
+  framework and no bundler: TypeScript 7 (`tsc`, the Go-based compiler) emits ES modules that the
+  webview loads directly. The UI reaches the backend through Tauri's global API
+  (`withGlobalTauri`), so no npm package ships at runtime.
+- **Why:** the owner's background is JS/web, so the UI code is easy to understand and maintain;
+  the Rust core is called directly; small bundles; MSI built in (D-007).
+- **Rejected:** Flutter (second language, Dart), all-Rust UI (less polished),
+  Electron (bundles Chromium), React Native (no Linux), UI frameworks (not needed for a few screens).
+- **Accepted risk:** on Linux the app depends on the distro's WebKitGTK.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-009 — Keep the C ABI
+
+- **Decision:** build `lockbox-ffi` (C header via `cbindgen`, C smoke test) alongside the app,
+  even though the Tauri app calls `lockbox-core` directly.
+- **Why:** keep the door open for a frontend in another language.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-010 — Dependency policy
+
+- **Decision:**
+  1. Add a dependency only when writing it ourselves would be unreasonable (crypto, codecs,
+     tar, Tauri). Prefer the standard library and small hand-written helpers otherwise
+     (argument parsing, errors, test helpers).
+  2. Everything is **bundled into the binary**: pure-Rust crates or C libraries compiled from
+     vendored source and linked statically. The installed app needs nothing from the system
+     except the OS webview (WebView2 / WebKitGTK).
+  3. Versions are pinned by `Cargo.lock` and `package-lock.json`.
+  4. Every direct dependency is listed in [DEPENDENCIES.md](DEPENDENCIES.md) with its purpose,
+     license and how it ships; `scripts/check-deps.mjs` fails if one is missing.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-011 — User manual in the app
+
+- **Decision:** the manual is written in `docs/manual.md`. At build time it is converted to HTML
+  and embedded in the UI's Help screen, so it works offline. The Markdown converter is a
+  build-time-only dependency.
+- **Agreed by:** project owner, 2026-12-17.
