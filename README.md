@@ -69,4 +69,4 @@ This runs:
 
 ## License
 
-MIT OR Apache-2.0.
+[MIT](LICENSE.md).

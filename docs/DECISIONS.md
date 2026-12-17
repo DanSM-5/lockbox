@@ -20,6 +20,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-012 | 2026-12-17 | Post-quantum age keys by default; classic and SSH keys still accepted | Accepted |
 | D-013 | 2026-12-17 | App identifier `io.github.DanSM-5.lockbox` | Accepted |
 | D-014 | 2026-12-17 | Linux packages: AppImage, .deb and .rpm | Accepted |
+| D-015 | 2026-12-17 | License: MIT | Accepted |
 
 ---
 
@@ -161,4 +162,9 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 - **Decision:** `tauri build` produces AppImage, .deb and .rpm on Linux (MSI on Windows, D-007).
 - **Notes:** AppImage bundles WebKitGTK and runs across distros; .deb/.rpm use the system
   WebKitGTK. Flatpak, if wanted later, needs its own manifest outside Tauri.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-015 — License
+
+- **Decision:** MIT, in `LICENSE.md`; all manifests declare `MIT`.
 - **Agreed by:** project owner, 2026-12-17.

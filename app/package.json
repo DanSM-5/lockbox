@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Lockbox desktop UI (vanilla TypeScript, no bundler)",
   "type": "module",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.test.json",
