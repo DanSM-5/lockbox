@@ -41,9 +41,14 @@ pub fn strip_layers(file_name: &str) -> String {
 }
 
 /// A path in `dir` named `name` that does not exist yet: `name`, `name (2)`, `name (3)`, ...
-/// For files, the counter goes before the layer extensions: `Photos (2).tar.gz.age`.
+/// The counter goes before the extensions: `Photos (2).tar.gz.age`, `note (2).txt`.
 pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
-    let base = strip_layers(name);
+    let mut base = strip_layers(name);
+    if base == name {
+        if let Some((stem, _)) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty()) {
+            base = stem.to_owned();
+        }
+    }
     let suffix = &name[base.len()..];
     let mut candidate = dir.join(name);
     let mut n = 2;
@@ -103,6 +108,10 @@ mod tests {
         assert_eq!(unique_path(dir.path(), "a.tar.gz.age"), dir.path().join("a (2).tar.gz.age"));
         std::fs::create_dir(dir.path().join("Photos")).unwrap();
         assert_eq!(unique_path(dir.path(), "Photos"), dir.path().join("Photos (2)"));
+        std::fs::write(dir.path().join("note.txt"), b"").unwrap();
+        assert_eq!(unique_path(dir.path(), "note.txt"), dir.path().join("note (2).txt"));
+        std::fs::write(dir.path().join(".bashrc"), b"").unwrap();
+        assert_eq!(unique_path(dir.path(), ".bashrc"), dir.path().join(".bashrc (2)"));
     }
 
     #[test]
