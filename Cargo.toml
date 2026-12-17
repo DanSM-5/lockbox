@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.90"
+
+[workspace.dependencies]
+lockbox-core = { path = "crates/core" }
+age = { version = "0.13", default-features = false, features = ["armor", "ssh", "legacy"] }
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+liblzma = { version = "0.4", features = ["static"] }
+bzip2 = "0.6"
+zstd = { version = "0.14", default-features = false }
+tempfile = "3"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# Optimise dependencies (crypto, compression, scrypt) even in debug builds and tests.
+[profile.dev.package."*"]
+opt-level = 3
