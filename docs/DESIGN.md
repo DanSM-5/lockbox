@@ -288,8 +288,41 @@ Notes:
   list (`lb_list`) → choose destination folder → Unlock → "Open folder" button at the end.
 - Big fonts, high contrast, plain words ("Lock"/"Unlock", not "encrypt"/"decrypt" in headings),
   every error mapped from `lb_status` to a sentence that says what to do next.
-- Nice-to-have later: file-manager context menu ("Lock with Lockbox") and file association for
-  `.age` so double-click opens Unlock.
+- Nice-to-have later: file-manager context menu ("Lock with Lockbox"). The `.age` file
+  association is in place: double-clicking a locked file opens Unlock.
+
+### 7.1 Languages (D-020)
+
+- Every string the UI shows comes from `app/src/i18n/<lang>.ts`. English (`en.ts`) is the
+  reference; `Record<MessageKey, string>` makes the compiler reject a dictionary with a missing
+  or extra key, and a test checks every translation keeps the English placeholders.
+- `t(key, params)` fills `{name}` placeholders and formats numbers for the language;
+  `tn(key, count)` picks `.one`/`.other` with `Intl.PluralRules`. Static HTML uses
+  `data-i18n="key"`.
+- The language is the Settings choice, else the first supported entry of `navigator.languages`,
+  else English. Changing it redraws the current screen.
+- The backend never sends sentences: errors are codes (`UiError.code`), unlock warnings are
+  `{kind, path, to}`, and native dialog titles are passed in by the UI.
+- A test (`tests/no-hardcoded-text.test.ts`) flags string literals in UI code that look like
+  English text.
+- The manual is per language too: `docs/manual.md` (English) and `docs/manual.<lang>.md`,
+  built into `manual.<lang>.html`; Help falls back to English.
+- **Adding a language:** copy `es.ts` to `<code>.ts` and translate it, add it to `LANGUAGES` in
+  `app/src/i18n/index.ts`, and add `docs/manual.<code>.md`. The tests point out anything
+  missing.
+
+### 7.2 Settings and theme (D-021)
+
+- `settings.json` holds `preferences`: a key → JSON value map the backend stores without
+  interpreting it (key names and size are bounded). `app/src/preferences.ts` declares each
+  preference once (key, allowed values, default); unknown or invalid stored values fall back to
+  the default, so settings files from other versions are safe.
+- Today: `language` (`system` / `en` / `es`), `theme` (`system` / `light` / `dark`) and
+  `compression` (default for new files). A new preference is one entry there plus a control on
+  the Settings page; no backend change.
+- Theme: `theme.ts` sets `<html data-theme>`; with `system` it follows
+  `prefers-color-scheme` live, and uses light if that can't be read. The native window frame
+  follows via Tauri's `setTheme`.
 
 ## 8. Repository layout
 
@@ -325,13 +358,33 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 | Linux | AppImage, .deb, .rpm (D-014) | AppImage bundles WebKitGTK and runs on any distro; .deb/.rpm use the system WebKitGTK. Flatpak would need a separate manifest. |
 | macOS | `.dmg` (optional) | Tauri builds it; needs notarization if distributed. |
 
+### 10.1 Versions and releases (D-016 to D-019)
+
+- **One version for everything**: `[workspace.package] version` in the root `Cargo.toml`. Each
+  crate inherits it (`version.workspace = true`), the CLI's `--version`, the C library's
+  `lb_version()` and the app's About section read it at compile time (`CARGO_PKG_VERSION`), and
+  Tauri uses it for the installers because `tauri.conf.json` sets no version.
+  `app/package.json` is private (never published), but is kept equal so nothing looks
+  inconsistent.
+- `node scripts/version.mjs set X.Y.Z` bumps every field, refreshes `Cargo.lock` and writes the
+  new `CHANGELOG.md` section from the conventional commits since the last tag.
+  `scripts/version.mjs check` (in `scripts/check.sh` and CI) fails on any mismatch. Versions
+  stay below 1.0.0 until the owner declares 1.0 (`--allow-major`).
+- **Release**: commit, tag `vX.Y.Z`, push, then run the *Release* workflow
+  (`.github/workflows/release.yml`) on the tag with *publish* ticked. It tests, builds every
+  platform and opens a **draft** release with the files, `SHA256SUMS.txt` and the changelog
+  section as notes, marked pre-release below 1.0.0. Without *publish*, or on a branch or SHA,
+  the files are only attached to the workflow run.
+
 ## 11. Phases
 
 1. ✅ **Core + CLI, age only**: tar/compress/encrypt pipeline, safe extraction, keygen, interop tests.
 2. ✅ **FFI + header + C smoke test.**
 3. ✅ **Tauri app**: Home, Lock, Unlock, Keys (generate/import/backup), Help, progress & cancel.
-4. ⏳ **Packaging**: bundle config, icons and `.age` association are in place; MSI and Linux
-   packages still need building and testing on each OS, plus code signing.
+4. ⏳ **Packaging**: bundle config, icons, `.age` association and the release workflow are in
+   place; the `.deb` builds locally. Still to do: a first CI run, testing the MSI on Windows and
+   the macOS build, and code signing.
+4b. ✅ **Spanish, Settings and dark theme.**
 5. **OpenPGP backend**, context-menu integration, optional macOS.
 
 ## 12. Decisions
