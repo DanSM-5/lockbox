@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { COMPRESSIONS, isCompression, withCompression } from "../src/compression.ts";
+import { en } from "../src/i18n/en.ts";
 
 test("file names follow the compression", () => {
   assert.equal(withCompression("Photos.tar.gz.age", "xz"), "Photos.tar.xz.age");
@@ -14,4 +15,11 @@ test("choices match D-004: no zip, 7z or lzma", () => {
   assert.ok(isCompression("gzip"));
   assert.ok(!isCompression("zip"));
   assert.equal(COMPRESSIONS.filter((c) => !c.advanced).length, 4);
+});
+
+test("every choice has a label and a hint", () => {
+  for (const c of COMPRESSIONS) {
+    assert.ok(`compression.${c.value}` in en, c.value);
+    assert.ok(`compression.${c.value}.hint` in en, c.value);
+  }
 });

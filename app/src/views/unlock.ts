@@ -1,7 +1,8 @@
 import { api } from "../api.ts";
-import type { FileInfo, ListEntry, OpenRequest, UnlockResult } from "../api.ts";
+import type { FileInfo, ListEntry, OpenRequest, UnlockResult, UnlockWarning } from "../api.ts";
 import { busy, clear, errorNotice, h, notice, passwordField, progressPanel } from "../dom.ts";
-import { formatBytes, plural } from "../format.ts";
+import { formatBytes, formatFiles } from "../format.ts";
+import { t, tn } from "../i18n/index.ts";
 import type { Ctx } from "./context.ts";
 
 const state = {
@@ -35,20 +36,20 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
     }
   };
   const out = h("div", { class: "messages" });
-  const choose = h("button", { type: "button", class: state.file ? "" : "primary" }, state.file ? "Choose another file…" : "Choose a locked file…");
+  const choose = h("button", { type: "button", class: state.file ? "" : "primary" }, state.file ? t("unlock.chooseAnother") : t("unlock.choose"));
   choose.addEventListener("click", () =>
     busy(choose, out, async () => {
-      const p = await api.pickLockedFile();
+      const p = await api.pickLockedFile(t("dialog.pickLocked"), t("dialog.lockedFiles"), t("dialog.allFiles"));
       if (p) await openForUnlock(p);
     }),
   );
 
-  root.append(h("h1", {}, "Unlock a file"));
-  const fileCard = h("section", { class: "card" }, h("h2", {}, "1. Which file"));
+  root.append(h("h1", {}, t("unlock.title")));
+  const fileCard = h("section", { class: "card" }, h("h2", {}, t("unlock.which")));
   if (state.file) {
     fileCard.append(h("p", { class: "path" }, h("strong", {}, state.file.name), " ", h("span", { class: "muted" }, formatBytes(state.file.size))));
   } else {
-    fileCard.append(h("p", { class: "empty" }, "Choose a file ending in .age, or drop it on this window."));
+    fileCard.append(h("p", { class: "empty" }, t("unlock.empty")));
   }
   if (state.error) fileCard.append(errorNotice(state.error));
   fileCard.append(choose);
@@ -57,18 +58,18 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
   const file = state.file;
 
   // --- Key or passphrase
-  const keyCard = h("section", { class: "card" }, h("h2", {}, "2. Open it"));
+  const keyCard = h("section", { class: "card" }, h("h2", {}, t("unlock.open")));
   let secret: HTMLInputElement | null = null;
   if (file.needs === "passphrase") {
-    const f = passwordField("The file's passphrase", "file-pass");
+    const f = passwordField(t("unlock.filePassphrase"), "file-pass");
     secret = f.input;
-    keyCard.append(h("p", { class: "muted" }, "This file was locked with a passphrase."), f.field);
+    keyCard.append(h("p", { class: "muted" }, t("unlock.lockedWithPassphrase")), f.field);
   } else if (!ctx.info.hasKey) {
-    keyCard.append(notice("error", "This file opens with a key, and you don't have one yet.", "If you have a key backup, import it on the Keys page."));
+    keyCard.append(notice("error", t("unlock.needsKey"), t("unlock.needsKey.detail")));
   } else {
-    const f = passwordField("Your key's passphrase", "key-pass");
+    const f = passwordField(t("unlock.keyPassphrase"), "key-pass");
     secret = f.input;
-    keyCard.append(h("p", { class: "muted" }, "This file opens with a key. Your key is protected by your passphrase."), f.field);
+    keyCard.append(h("p", { class: "muted" }, t("unlock.lockedWithKey")), f.field);
   }
   root.append(keyCard);
 
@@ -76,13 +77,13 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
   const destCard = h(
     "section",
     { class: "card" },
-    h("h2", {}, "3. Where to put the files"),
-    h("p", { class: "path" }, state.dest, h("br", {}), h("span", { class: "muted" }, "A new folder is created there; nothing is overwritten.")),
+    h("h2", {}, t("unlock.where")),
+    h("p", { class: "path" }, state.dest, h("br", {}), h("span", { class: "muted" }, t("unlock.where.hint"))),
   );
-  const change = h("button", { type: "button" }, "Change…");
+  const change = h("button", { type: "button" }, t("common.change"));
   change.addEventListener("click", () =>
     busy(change, out, async () => {
-      const p = await api.pickFolder("Unlock into which folder?", state.dest || null);
+      const p = await api.pickFolder(t("dialog.unlockInto"), state.dest || null);
       if (p) {
         state.dest = p;
         rerender?.();
@@ -96,7 +97,7 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
     const value = secret?.value ?? "";
     if (!secret || value.length === 0) {
       clear(out);
-      out.append(notice("error", "Type the passphrase first."));
+      out.append(notice("error", t("unlock.typeFirst")));
       secret?.focus();
       return null;
     }
@@ -105,15 +106,15 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
       : { path: state.path, passphrase: null, keyPassphrase: value };
   };
 
-  const unlockBtn = h("button", { type: "button", class: "primary big-button", disabled: !secret }, "Unlock");
-  const peekBtn = h("button", { type: "button", disabled: !secret }, "See what's inside");
+  const unlockBtn = h("button", { type: "button", class: "primary big-button", disabled: !secret }, t("unlock.go"));
+  const peekBtn = h("button", { type: "button", disabled: !secret }, t("unlock.peek"));
   unlockBtn.addEventListener("click", () => {
     const req = request();
-    if (req) void run(root, ctx, "Unlocking…", (p) => api.unlock(req, state.dest, p), showUnlocked);
+    if (req) void run(root, ctx, t("unlock.progress"), (p) => api.unlock(req, state.dest, p), showUnlocked);
   });
   peekBtn.addEventListener("click", () => {
     const req = request();
-    if (req) void run(root, ctx, "Checking the file…", (p) => api.listContents(req, p), showListing);
+    if (req) void run(root, ctx, t("unlock.checking"), (p) => api.listContents(req, p), showListing);
   });
   secret?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") unlockBtn.click();
@@ -145,17 +146,22 @@ function showUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
   state.file = null;
   state.path = "";
   const warnings = r.warnings.length
-    ? h("details", { class: "warnings" }, h("summary", {}, `${plural(r.warnings.length, "item")} needed attention`), h("ul", {}, ...r.warnings.map((w) => h("li", {}, w))))
+    ? h(
+        "details",
+        { class: "warnings" },
+        h("summary", {}, tn("unlock.attention", r.warnings.length)),
+        h("ul", {}, ...r.warnings.map((w) => h("li", {}, describeWarning(w)))),
+      )
     : h("span", {});
   root.replaceChildren(
-    h("h1", {}, "Unlocked"),
-    notice("ok", `${plural(r.files, "file")} unlocked into:`, r.output),
+    h("h1", {}, t("unlock.done")),
+    notice("ok", tn("unlock.done.summary", r.files), r.output),
     warnings,
     h(
       "div",
       { class: "actions" },
-      h("button", { type: "button", onclick: () => ctx.go("home") }, "Finish"),
-      h("button", { type: "button", class: "primary", onclick: () => void api.openPath(r.output) }, "Open folder"),
+      h("button", { type: "button", onclick: () => ctx.go("home") }, t("common.finish")),
+      h("button", { type: "button", class: "primary", onclick: () => void api.openPath(r.output) }, t("unlock.openFolder")),
     ),
   );
 }
@@ -164,13 +170,18 @@ function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
   const files = entries.filter((e) => !e.isDir);
   const total = files.reduce((s, e) => s + e.size, 0);
   root.replaceChildren(
-    h("h1", {}, "What's inside"),
-    notice("ok", `The file is intact: ${plural(files.length, "file")}, ${formatBytes(total)}.`),
+    h("h1", {}, t("unlock.inside")),
+    notice("ok", t("unlock.intact", { files: formatFiles(files.length), size: formatBytes(total) })),
     h(
       "ul",
       { class: "listing" },
       ...entries.map((e) => h("li", {}, h("span", { "aria-hidden": "true" }, e.isDir ? "📁 " : "📄 "), e.path, e.isDir ? "" : h("span", { class: "muted" }, `  ${formatBytes(e.size)}`))),
     ),
-    h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: () => rerender?.() }, "Back")),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: () => rerender?.() }, t("common.back"))),
   );
+}
+
+/** An unlock warning in the UI language. */
+export function describeWarning(w: UnlockWarning): string {
+  return t(`warning.${w.kind}`, { path: w.path, to: w.to ?? "" });
 }

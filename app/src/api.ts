@@ -18,7 +18,8 @@ export interface AppInfo {
   hasKey: boolean;
   myPublicKey: string | null;
   contacts: Contact[];
-  compression: Compression;
+  /** Stored preferences; read them through preferences.ts. */
+  preferences: Record<string, unknown>;
 }
 
 export interface ProgressMsg {
@@ -55,10 +56,20 @@ export interface OpenRequest {
   keyPassphrase: string | null;
 }
 
+export type WarningKind = "unsafePath" | "renamed" | "linkOutside" | "linkUnsupported" | "unsupported";
+
+/** Something in the archive that was skipped or renamed while unlocking. */
+export interface UnlockWarning {
+  kind: WarningKind;
+  path: string;
+  /** The new name, for "renamed". */
+  to: string | null;
+}
+
 export interface UnlockResult {
   output: string;
   files: number;
-  warnings: string[];
+  warnings: UnlockWarning[];
 }
 
 export interface ListEntry {
@@ -83,16 +94,18 @@ export const api = {
   importKey: (text: string, currentPassphrase: string | null, newPassphrase: string, replace: boolean) =>
     call<string>("import_key", { text, currentPassphrase, newPassphrase, replace }),
   changePassphrase: (old: string, newPassphrase: string) => call<void>("change_passphrase", { old, new: newPassphrase }),
-  backupSheet: (passphrase: string) => call<string>("backup_sheet", { passphrase }),
-  exportProtectedKey: () => call<string | null>("export_protected_key"),
+  revealSecretKey: (passphrase: string) => call<string>("reveal_secret_key", { passphrase }),
+  exportProtectedKey: (title: string) => call<string | null>("export_protected_key", { title }),
   addContact: (label: string, key: string, always: boolean) => call<Contact[]>("add_contact", { label, key, always }),
   removeContact: (key: string) => call<Contact[]>("remove_contact", { key }),
   setContactAlways: (key: string, always: boolean) => call<Contact[]>("set_contact_always", { key, always }),
-  setCompression: (compression: Compression) => call<void>("set_compression", { compression }),
+  setPreference: (key: string, value: unknown) => call<void>("set_preference", { key, value }),
 
-  pickFiles: () => call<string[]>("pick_files"),
-  pickFolders: () => call<string[]>("pick_folders"),
-  pickLockedFile: () => call<string | null>("pick_locked_file"),
+  // Dialog titles and filter names are passed in, already translated.
+  pickFiles: (title: string) => call<string[]>("pick_files", { title }),
+  pickFolders: (title: string) => call<string[]>("pick_folders", { title }),
+  pickLockedFile: (title: string, lockedFiles: string, allFiles: string) =>
+    call<string | null>("pick_locked_file", { title, lockedFiles, allFiles }),
   pickFolder: (title: string, start: string | null) => call<string | null>("pick_folder", { title, start }),
   pickSaveFile: (title: string, dir: string, name: string) => call<string | null>("pick_save_file", { title, dir, name }),
 

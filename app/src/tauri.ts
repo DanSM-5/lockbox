@@ -17,6 +17,9 @@ interface TauriGlobal {
   event: {
     listen<T>(event: string, handler: (e: TauriEvent<T>) => void): Promise<() => void>;
   };
+  window: {
+    getCurrentWindow(): { setTheme(theme: "light" | "dark" | null): Promise<void> };
+  };
 }
 
 declare global {
@@ -25,8 +28,19 @@ declare global {
   }
 }
 
+/** Tauri's API; throws `NotInApp` when the page is opened outside the desktop app. */
 export function tauri(): TauriGlobal {
   const t = window.__TAURI__;
-  if (!t) throw new Error("Lockbox has to run inside its desktop app.");
+  if (!t) throw new NotInApp();
   return t;
+}
+
+export function tauriOrNull(): TauriGlobal | null {
+  return window.__TAURI__ ?? null;
+}
+
+export class NotInApp extends Error {
+  constructor() {
+    super("not running inside the desktop app"); // i18n-ignore: shown via error.notInApp
+  }
 }

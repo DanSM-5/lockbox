@@ -2,6 +2,7 @@
 
 import { friendlyError } from "./errors.ts";
 import { formatBytes, percent } from "./format.ts";
+import { t } from "./i18n/index.ts";
 import type { ProgressMsg } from "./api.ts";
 
 type Child = Node | string | null | undefined | false;
@@ -44,11 +45,11 @@ export function errorNotice(e: unknown): HTMLElement {
 /** A labelled password field. */
 export function passwordField(label: string, id: string, autocomplete = "current-password"): { field: HTMLElement; input: HTMLInputElement } {
   const input = h("input", { type: "password", id, autocomplete, spellcheck: "false" });
-  const show = h("button", { type: "button", class: "link", "aria-controls": id }, "Show");
+  const show = h("button", { type: "button", class: "link", "aria-controls": id }, t("common.show"));
   show.addEventListener("click", () => {
     const hidden = input.type === "password";
     input.type = hidden ? "text" : "password";
-    show.textContent = hidden ? "Hide" : "Show";
+    show.textContent = hidden ? t("common.hide") : t("common.show");
   });
   return { field: h("div", { class: "field" }, h("label", { for: id }, label), h("div", { class: "row" }, input, show)), input };
 }
@@ -56,11 +57,11 @@ export function passwordField(label: string, id: string, autocomplete = "current
 /** A progress bar with a Cancel button. */
 export function progressPanel(title: string, onCancel: () => void): { el: HTMLElement; update: (p: ProgressMsg) => void } {
   const bar = h("progress", { max: "100", value: "0" });
-  const status = h("p", { class: "muted", "aria-live": "polite" }, "Starting…");
-  const cancel = h("button", { type: "button" }, "Cancel");
+  const status = h("p", { class: "muted", "aria-live": "polite" }, t("progress.starting"));
+  const cancel = h("button", { type: "button" }, t("common.cancel"));
   cancel.addEventListener("click", () => {
     cancel.disabled = true;
-    cancel.textContent = "Stopping…";
+    cancel.textContent = t("progress.stopping");
     onCancel();
   });
   const el = h("section", { class: "card progress" }, h("h2", {}, title), bar, status, cancel);
@@ -69,17 +70,18 @@ export function progressPanel(title: string, onCancel: () => void): { el: HTMLEl
     update(p) {
       const pct = percent(p.done, p.total);
       bar.value = pct;
-      status.textContent = `${pct}% · ${formatBytes(p.done)} of ${formatBytes(p.total)}${p.current ? ` · ${p.current}` : ""}`;
+      const text = t("progress.status", { percent: pct, done: formatBytes(p.done), total: formatBytes(p.total) });
+      status.textContent = p.current ? `${text} · ${p.current}` : text;
     },
   };
 }
 
 /** Asks for a passphrase in a modal dialog. Resolves to null if cancelled. */
-export function askPassphrase(title: string, message: string, label = "Passphrase"): Promise<string | null> {
+export function askPassphrase(title: string, message: string, label = t("common.passphrase")): Promise<string | null> {
   return new Promise((resolve) => {
     const { field, input } = passwordField(label, "ask-passphrase");
-    const ok = h("button", { type: "submit", class: "primary" }, "OK");
-    const cancel = h("button", { type: "button" }, "Cancel");
+    const ok = h("button", { type: "submit", class: "primary" }, t("common.ok"));
+    const cancel = h("button", { type: "button" }, t("common.cancel"));
     const form = h("form", { method: "dialog" }, h("h2", {}, title), h("p", {}, message), field, h("div", { class: "actions" }, cancel, ok));
     const dialog = h("dialog", { class: "modal" }, form);
     let result: string | null = null;
@@ -110,12 +112,11 @@ export async function busy(button: HTMLButtonElement, out: HTMLElement, action: 
   }
 }
 
-
 /** Asks a yes/no question in a modal dialog (window.confirm is unreliable in webviews). */
 export function confirmDialog(title: string, message: string, okLabel: string): Promise<boolean> {
   return new Promise((resolve) => {
     const ok = h("button", { type: "submit", class: "danger" }, okLabel);
-    const cancel = h("button", { type: "button" }, "Cancel");
+    const cancel = h("button", { type: "button" }, t("common.cancel"));
     const form = h("form", { method: "dialog" }, h("h2", {}, title), h("p", {}, message), h("div", { class: "actions" }, cancel, ok));
     const dialog = h("dialog", { class: "modal" }, form);
     let result = false;

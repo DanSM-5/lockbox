@@ -3,8 +3,11 @@ import type { LockResult } from "../api.ts";
 import { COMPRESSIONS, withCompression } from "../compression.ts";
 import type { Compression } from "../compression.ts";
 import { busy, clear, errorNotice, h, notice, passwordField, progressPanel } from "../dom.ts";
-import { baseName, formatBytes, joinPath, plural } from "../format.ts";
+import { baseName, formatBytes, formatFiles, joinPath } from "../format.ts";
+import { t } from "../i18n/index.ts";
+import type { MessageKey } from "../i18n/index.ts";
 import { checkNewPassphrase } from "../passphrase.ts";
+import { getPreference, PREFERENCES } from "../preferences.ts";
 import { mergeItems, removeItem, totals } from "../selection.ts";
 import type { Item } from "../selection.ts";
 import type { Ctx } from "./context.ts";
@@ -64,11 +67,11 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
       renderLock(root, ctx);
     }
   };
-  const compression = state.compression ?? ctx.info.compression;
+  const compression = state.compression ?? getPreference(PREFERENCES.compression);
   const out = h("div", { class: "messages" });
 
   // --- What to lock
-  const list = h("ul", { class: "items", "aria-label": "Selected files and folders" });
+  const list = h("ul", { class: "items", "aria-label": t("lock.selection") });
   for (const item of state.items) {
     list.append(
       h(
@@ -76,13 +79,13 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
         {},
         h("span", { class: "item-icon", "aria-hidden": "true" }, item.isDir ? "📁" : "📄"),
         h("span", { class: "item-name", title: item.path }, item.name),
-        h("span", { class: "muted" }, item.isDir ? `${plural(item.files, "file")}, ${formatBytes(item.size)}` : formatBytes(item.size)),
+        h("span", { class: "muted" }, item.isDir ? t("lock.folderSize", { files: formatFiles(item.files), size: formatBytes(item.size) }) : formatBytes(item.size)),
         h(
           "button",
           {
             type: "button",
             class: "icon",
-            "aria-label": `Remove ${item.name}`,
+            "aria-label": t("common.removeNamed", { name: item.name }),
             onclick: () => {
               state.items = removeItem(state.items, item.path);
               rerender?.();
@@ -93,7 +96,7 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
       ),
     );
   }
-  const t = totals(state.items);
+  const sum = totals(state.items);
   const pick = (picker: () => Promise<string[]>) => async (e: Event) => {
     const b = e.currentTarget as HTMLButtonElement;
     await busy(b, out, async () => addToLock(await picker()));
@@ -101,15 +104,17 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
   const what = h(
     "section",
     { class: "card" },
-    h("h2", {}, "1. What to lock"),
-    state.items.length ? list : h("p", { class: "empty" }, "Nothing yet. Add files or folders, or drop them on this window."),
-    state.skipped.length ? notice("info", `Already included: ${state.skipped.join(", ")}`) : null,
+    h("h2", {}, t("lock.what")),
+    state.items.length ? list : h("p", { class: "empty" }, t("lock.empty")),
+    state.skipped.length ? notice("info", t("lock.alreadyIncluded", { names: state.skipped.join(", ") })) : null,
     h(
       "div",
       { class: "row" },
-      h("button", { type: "button", onclick: pick(api.pickFiles) }, "+ Add files"),
-      h("button", { type: "button", onclick: pick(api.pickFolders) }, "+ Add folders"),
-      state.items.length ? h("span", { class: "muted push" }, `Total: ${plural(t.files, "file")}, ${formatBytes(t.size)}`) : null,
+      h("button", { type: "button", onclick: pick(() => api.pickFiles(t("dialog.pickFiles"))) }, t("lock.addFiles")),
+      h("button", { type: "button", onclick: pick(() => api.pickFolders(t("dialog.pickFolders"))) }, t("lock.addFolders")),
+      state.items.length
+        ? h("span", { class: "muted push" }, t("lock.total", { files: formatFiles(sum.files), size: formatBytes(sum.size) }))
+        : null,
     ),
   );
   state.skipped = [];
@@ -125,21 +130,21 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
       else selected.delete(key);
       state.recipients = selected;
     });
-    people.append(h("div", { class: "choice" }, box, h("label", { for: id }, label, h("span", { class: "muted" }, ` ${hint}`))));
+    people.append(h("div", { class: "choice" }, box, h("label", { for: id }, label, hint ? h("span", { class: "muted" }, ` ${hint}`) : null)));
   };
-  if (ctx.info.myPublicKey) addKeyChoice(ctx.info.myPublicKey, "Me", "(my key)");
-  for (const c of ctx.info.contacts) addKeyChoice(c.key, c.label, c.always ? "(always included)" : "");
+  if (ctx.info.myPublicKey) addKeyChoice(ctx.info.myPublicKey, t("lock.me"), t("lock.myKey"));
+  for (const c of ctx.info.contacts) addKeyChoice(c.key, c.label, c.always ? t("lock.alwaysIncluded") : "");
   if (!ctx.info.myPublicKey && ctx.info.contacts.length === 0) {
     people.append(
-      h("p", { class: "muted" }, "You have no keys yet. ", h("a", { href: "#keys" }, "Create your key"), " or use a passphrase."),
+      h("p", { class: "muted" }, `${t("lock.noKeys")} `, h("a", { href: "#keys" }, t("lock.noKeys.create")), ` ${t("lock.noKeys.or")}`),
     );
   }
-  const pass1 = passwordField("Passphrase", "lock-pass", "new-password");
-  const pass2 = passwordField("Type it again", "lock-pass2", "new-password");
+  const pass1 = passwordField(t("common.passphrase"), "lock-pass", "new-password");
+  const pass2 = passwordField(t("common.typeAgain"), "lock-pass2", "new-password");
   const passBox = h(
     "div",
     { class: "passphrase-box" },
-    h("p", { class: "muted" }, "Anyone who knows this passphrase can open the file. If it's forgotten, the files are lost."),
+    h("p", { class: "muted" }, t("lock.passphraseWarning")),
     pass1.field,
     pass2.field,
   );
@@ -155,27 +160,26 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
   const who = h(
     "section",
     { class: "card" },
-    h("h2", {}, "2. Who can open it"),
-    h("div", { class: "choice" }, modeKeys, h("label", { for: "mode-keys" }, "People with these keys")),
+    h("h2", {}, t("lock.who")),
+    h("div", { class: "choice" }, modeKeys, h("label", { for: "mode-keys" }, t("lock.withKeys"))),
     people,
-    h("div", { class: "choice" }, modePass, h("label", { for: "mode-pass" }, "Anyone who knows a passphrase")),
+    h("div", { class: "choice" }, modePass, h("label", { for: "mode-pass" }, t("lock.withPassphrase"))),
     passBox,
   );
   syncMode();
 
   // --- Compression
-  const comp = h("fieldset", { class: "choices compression" }, h("legend", {}, "3. Compression"));
-  const advanced = h("details", {}, h("summary", {}, "More"));
+  const comp = h("fieldset", { class: "choices compression" }, h("legend", {}, t("lock.compression")));
+  const advanced = h("details", {}, h("summary", {}, t("lock.more")));
   for (const c of COMPRESSIONS) {
     const id = `c-${c.value}`;
     const radio = h("input", { type: "radio", name: "compression", id, value: c.value, checked: c.value === compression });
     radio.addEventListener("change", async () => {
       state.compression = c.value;
       await suggest(c.value).catch(() => undefined);
-      void api.setCompression(c.value).catch(() => undefined);
       rerender?.();
     });
-    const row = h("div", { class: "choice" }, radio, h("label", { for: id }, c.label, h("span", { class: "muted" }, ` ${c.hint}`)));
+    const row = h("div", { class: "choice" }, radio, h("label", { for: id }, t(`compression.${c.value}` as MessageKey), h("span", { class: "muted" }, ` ${t(`compression.${c.value}.hint` as MessageKey)}`)));
     (c.advanced ? advanced : comp).append(row);
   }
   if (compression === "bzip2") advanced.open = true;
@@ -186,10 +190,10 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
   const where = h(
     "section",
     { class: "card" },
-    h("h2", {}, "4. Save as"),
+    h("h2", {}, t("lock.saveAs")),
     state.outName
-      ? h("p", { class: "path" }, h("strong", {}, state.outName), h("br", {}), h("span", { class: "muted" }, `in ${state.outDir}`))
-      : h("p", { class: "muted" }, "Add something to lock first."),
+      ? h("p", { class: "path" }, h("strong", {}, state.outName), h("br", {}), h("span", { class: "muted" }, t("lock.in", { dir: state.outDir })))
+      : h("p", { class: "muted" }, t("lock.addFirst")),
     h(
       "button",
       {
@@ -197,7 +201,7 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
         disabled: !state.outName,
         onclick: async (e: Event) => {
           await busy(e.currentTarget as HTMLButtonElement, out, async () => {
-            const p = await api.pickSaveFile("Save the locked file as", state.outDir, state.outName);
+            const p = await api.pickSaveFile(t("dialog.saveAs"), state.outDir, state.outName);
             if (!p) return;
             state.outDir = p.slice(0, p.length - baseName(p).length).replace(/[\\/]$/, "");
             state.outName = withCompression(baseName(p), compression);
@@ -206,12 +210,12 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
           });
         },
       },
-      "Change…",
+      t("common.change"),
     ),
   );
 
   // --- Go
-  const lockButton = h("button", { type: "button", class: "primary big-button", disabled: state.items.length === 0 }, "Lock");
+  const lockButton = h("button", { type: "button", class: "primary big-button", disabled: state.items.length === 0 }, t("lock.go"));
   lockButton.addEventListener("click", () => void start());
 
   async function start(): Promise<void> {
@@ -225,10 +229,10 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
       }
       passphrase = pass1.input.value;
     } else if (selected.size === 0) {
-      out.append(notice("error", "Choose at least one person who can open the file, or use a passphrase."));
+      out.append(notice("error", t("lock.chooseSomeone")));
       return;
     }
-    const panel = progressPanel("Locking…", () => void api.cancelJob());
+    const panel = progressPanel(t("lock.progress"), () => void api.cancelJob());
     root.replaceChildren(panel.el);
     try {
       const result = await api.lock(
@@ -248,7 +252,7 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
     }
   }
 
-  root.append(h("h1", {}, "Lock files"), what, who, compCard, where, out, h("div", { class: "actions" }, lockButton));
+  root.append(h("h1", {}, t("lock.title")), what, who, compCard, where, out, h("div", { class: "actions" }, lockButton));
   if (state.items.length && !state.outName) {
     void suggest(compression).then(() => rerender?.(), (e) => out.append(errorNotice(e)));
   }
@@ -260,17 +264,17 @@ function showDone(root: HTMLElement, ctx: Ctx, r: LockResult): void {
   state.outChosen = false;
   state.recipients = null;
   root.replaceChildren(
-    h("h1", {}, "Done"),
+    h("h1", {}, t("lock.done")),
     notice(
       "ok",
-      `Locked ${plural(r.files, "file")} into ${baseName(r.output)}.`,
-      `${formatBytes(r.bytesIn)} → ${formatBytes(r.bytesOut)}. Your original files were not changed.`,
+      t("lock.done.summary", { files: formatFiles(r.files), name: baseName(r.output) }),
+      t("lock.done.detail", { before: formatBytes(r.bytesIn), after: formatBytes(r.bytesOut) }),
     ),
     h(
       "div",
       { class: "actions" },
-      h("button", { type: "button", onclick: () => void api.openPath(r.output.slice(0, r.output.length - baseName(r.output).length)) }, "Show in folder"),
-      h("button", { type: "button", class: "primary", onclick: () => ctx.go("home") }, "Finish"),
+      h("button", { type: "button", onclick: () => void api.openPath(r.output.slice(0, r.output.length - baseName(r.output).length)) }, t("lock.showInFolder")),
+      h("button", { type: "button", class: "primary", onclick: () => ctx.go("home") }, t("common.finish")),
     ),
   );
 }

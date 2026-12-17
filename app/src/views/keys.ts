@@ -1,12 +1,13 @@
 import { api } from "../api.ts";
 import type { Contact } from "../api.ts";
 import { askPassphrase, busy, clear, confirmDialog, errorNotice, h, notice, passwordField } from "../dom.ts";
+import { t } from "../i18n/index.ts";
 import { checkNewPassphrase } from "../passphrase.ts";
-import { setBackupSheet } from "./backup.ts";
+import { setBackupKey } from "./backup.ts";
 import type { Ctx } from "./context.ts";
 
 export function renderKeys(root: HTMLElement, ctx: Ctx): void {
-  root.append(h("h1", {}, "Keys"));
+  root.append(h("h1", {}, t("keys.title")));
   root.append(ctx.info.hasKey ? myKeyCard(ctx) : createKeyCard(ctx));
   root.append(contactsCard(ctx));
   if (!ctx.info.hasKey) root.append(importCard(ctx, false));
@@ -15,9 +16,9 @@ export function renderKeys(root: HTMLElement, ctx: Ctx): void {
 /** First run: create a key protected by a passphrase, then go straight to the backup sheet. */
 function createKeyCard(ctx: Ctx): HTMLElement {
   const out = h("div", { class: "messages" });
-  const p1 = passwordField("Choose a passphrase", "new-pass", "new-password");
-  const p2 = passwordField("Type it again", "new-pass2", "new-password");
-  const create = h("button", { type: "button", class: "primary" }, "Create my key");
+  const p1 = passwordField(t("keys.create.passphrase"), "new-pass", "new-password");
+  const p2 = passwordField(t("common.typeAgain"), "new-pass2", "new-password");
+  const create = h("button", { type: "button", class: "primary" }, t("keys.create.go"));
   create.addEventListener("click", () =>
     busy(create, out, async () => {
       const problem = checkNewPassphrase(p1.input.value, p2.input.value);
@@ -26,7 +27,7 @@ function createKeyCard(ctx: Ctx): HTMLElement {
         return;
       }
       await api.createKey(p1.input.value);
-      setBackupSheet(await api.backupSheet(p1.input.value));
+      setBackupKey(await api.revealSecretKey(p1.input.value));
       await ctx.refresh();
       ctx.go("backup");
     }),
@@ -34,13 +35,8 @@ function createKeyCard(ctx: Ctx): HTMLElement {
   return h(
     "section",
     { class: "card" },
-    h("h2", {}, "Create your key"),
-    h(
-      "p",
-      {},
-      "Your key lets you open files locked for you. It stays on this computer, protected by a passphrase only you know. ",
-      "Next you'll get a backup page to print.",
-    ),
+    h("h2", {}, t("keys.create.title")),
+    h("p", {}, t("keys.create.intro")),
     p1.field,
     p2.field,
     out,
@@ -51,10 +47,10 @@ function createKeyCard(ctx: Ctx): HTMLElement {
 function myKeyCard(ctx: Ctx): HTMLElement {
   const out = h("div", { class: "messages" });
   const key = ctx.info.myPublicKey ?? "";
-  const keyBox = h("textarea", { readonly: true, rows: "3", class: "key", "aria-label": "Your public key" });
+  const keyBox = h("textarea", { readonly: true, rows: "3", class: "key", "aria-label": t("keys.mine.label") });
   keyBox.value = key;
 
-  const copy = h("button", { type: "button" }, "Copy");
+  const copy = h("button", { type: "button" }, t("keys.copy"));
   copy.addEventListener("click", () =>
     busy(copy, out, async () => {
       try {
@@ -63,65 +59,66 @@ function myKeyCard(ctx: Ctx): HTMLElement {
         keyBox.select();
         document.execCommand("copy");
       }
-      out.append(notice("ok", "Copied. Send it to anyone who should be able to lock files for you."));
+      out.append(notice("ok", t("keys.copied")));
     }),
   );
 
-  const backup = h("button", { type: "button" }, "Make a backup…");
+  const backup = h("button", { type: "button" }, t("keys.backup"));
   backup.addEventListener("click", () =>
     busy(backup, out, async () => {
-      const p = await askPassphrase("Make a backup", "Type your passphrase to show your key backup.");
+      const p = await askPassphrase(t("keys.backup.title"), t("keys.backup.prompt"));
       if (!p) return;
-      setBackupSheet(await api.backupSheet(p));
+      setBackupKey(await api.revealSecretKey(p));
       ctx.go("backup");
     }),
   );
 
-  const exportBtn = h("button", { type: "button" }, "Save protected copy…");
+  const exportBtn = h("button", { type: "button" }, t("keys.export"));
   exportBtn.addEventListener("click", () =>
     busy(exportBtn, out, async () => {
-      const where = await api.exportProtectedKey();
-      if (where) out.append(notice("ok", "Saved a copy of your protected key.", `${where} — it still needs your passphrase to be used.`));
+      const where = await api.exportProtectedKey(t("dialog.exportKey"));
+      if (where) out.append(notice("ok", t("keys.exported"), t("keys.exported.detail", { path: where })));
     }),
   );
 
-  const change = h("button", { type: "button" }, "Change passphrase…");
+  const change = h("button", { type: "button" }, t("keys.change"));
   change.addEventListener("click", () =>
     busy(change, out, async () => {
-      const old = await askPassphrase("Change passphrase", "Type your current passphrase.", "Current passphrase");
+      const title = t("keys.change.title");
+      const old = await askPassphrase(title, t("keys.change.current"), t("keys.change.currentLabel"));
       if (!old) return;
-      const next = await askPassphrase("Change passphrase", "Type the new passphrase.", "New passphrase");
+      const next = await askPassphrase(title, t("keys.change.new"), t("keys.change.newLabel"));
       if (!next) return;
-      const again = await askPassphrase("Change passphrase", "Type the new passphrase again.", "New passphrase");
+      const again = await askPassphrase(title, t("keys.change.newAgain"), t("keys.change.newLabel"));
       const problem = checkNewPassphrase(next, again ?? "");
       if (problem) {
         out.append(notice("error", problem));
         return;
       }
       await api.changePassphrase(old, next);
-      out.append(notice("ok", "Passphrase changed."));
+      out.append(notice("ok", t("keys.changed")));
     }),
   );
 
   return h(
     "section",
     { class: "card" },
-    h("h2", {}, "Your key"),
-    h("p", { class: "muted" }, "This is your public key. It's safe to share: it lets others lock files that only you can open."),
+    h("h2", {}, t("keys.mine.title")),
+    h("p", { class: "muted" }, t("keys.mine.intro")),
     keyBox,
     h("div", { class: "row" }, copy, backup, exportBtn, change),
     out,
-    h("details", {}, h("summary", {}, "Replace my key"), importCard(ctx, true)),
+    h("details", {}, h("summary", {}, t("keys.replace")), importCard(ctx, true)),
   );
 }
 
 /** Imports a key from a backup (plain key text, or a protected key file's contents). */
 function importCard(ctx: Ctx, replace: boolean): HTMLElement {
   const out = h("div", { class: "messages" });
-  const text = h("textarea", { rows: "4", id: "import-text", class: "key", spellcheck: "false", placeholder: "AGE-SECRET-KEY-PQ-1…" });
-  const p1 = passwordField("New passphrase for this computer", `imp-pass-${replace}`, "new-password");
-  const p2 = passwordField("Type it again", `imp-pass2-${replace}`, "new-password");
-  const go = h("button", { type: "button", class: replace ? "danger" : "" }, replace ? "Replace my key" : "Import key");
+  const text = h("textarea", { rows: "4", id: `import-text-${replace}`, class: "key", spellcheck: "false", placeholder: "AGE-SECRET-KEY-PQ-1…" });
+  const p1 = passwordField(t("keys.import.passphrase"), `imp-pass-${replace}`, "new-password");
+  const p2 = passwordField(t("common.typeAgain"), `imp-pass2-${replace}`, "new-password");
+  const go = h("button", { type: "button", class: replace ? "danger" : "" }, replace ? t("keys.replace") : t("keys.import.go"));
   go.addEventListener("click", () =>
     busy(go, out, async () => {
       const problem = checkNewPassphrase(p1.input.value, p2.input.value);
@@ -131,16 +128,12 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
       }
       let current: string | null = null;
       if (text.value.includes("BEGIN AGE ENCRYPTED FILE")) {
-        current = await askPassphrase("Protected key", "This key is protected. Type the passphrase it was saved with.");
+        current = await askPassphrase(t("keys.import.protected"), t("keys.import.protectedPrompt"));
         if (!current) return;
       }
       if (
         replace &&
-        !(await confirmDialog(
-          "Replace your key?",
-          "Files locked only for your current key can't be opened without it. Make a backup first.",
-          "Replace",
-        ))
+        !(await confirmDialog(t("keys.replace.confirm"), t("keys.replace.warning"), t("keys.replace.go")))
       ) {
         return;
       }
@@ -152,9 +145,9 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
   return h(
     replace ? "div" : "section",
     { class: replace ? "" : "card" },
-    replace ? null : h("h2", {}, "I already have a key"),
-    h("p", { class: "muted" }, "Paste the secret key from your backup page, or the contents of a protected key file."),
-    h("label", { for: "import-text" }, "Secret key"),
+    replace ? null : h("h2", {}, t("keys.import.title")),
+    h("p", { class: "muted" }, t("keys.import.intro")),
+    h("label", { for: `import-text-${replace}` }, t("keys.import.secret")),
     text,
     p1.field,
     p2.field,
@@ -168,7 +161,7 @@ function contactsCard(ctx: Ctx): HTMLElement {
   const list = h("ul", { class: "contacts" });
   const fill = (contacts: Contact[]) => {
     clear(list);
-    if (contacts.length === 0) list.append(h("li", { class: "empty" }, "No saved keys yet."));
+    if (contacts.length === 0) list.append(h("li", { class: "empty" }, t("keys.saved.empty")));
     for (const c of contacts) {
       const id = `always-${c.fingerprint}`;
       const always = h("input", { type: "checkbox", id, checked: c.always });
@@ -178,9 +171,9 @@ function contactsCard(ctx: Ctx): HTMLElement {
           await ctx.refresh();
         }, (e) => out.replaceChildren(errorNotice(e))),
       );
-      const remove = h("button", { type: "button", class: "icon", "aria-label": `Remove ${c.label}` }, "✕");
+      const remove = h("button", { type: "button", class: "icon", "aria-label": t("common.removeNamed", { name: c.label }) }, "✕");
       remove.addEventListener("click", async () => {
-        if (!(await confirmDialog("Remove key?", `Remove the key "${c.label}"? Files already locked are not affected.`, "Remove"))) return;
+        if (!(await confirmDialog(t("keys.saved.removeTitle"), t("keys.saved.removeConfirm", { name: c.label }), t("common.remove")))) return;
         try {
           fill(await api.removeContact(c.key));
           await ctx.refresh();
@@ -192,8 +185,8 @@ function contactsCard(ctx: Ctx): HTMLElement {
         h(
           "li",
           {},
-          h("div", { class: "grow" }, h("strong", {}, c.label), " ", h("span", { class: "badge" }, c.kind), h("br", {}), h("code", { class: "muted" }, c.fingerprint)),
-          h("div", { class: "choice" }, always, h("label", { for: id }, "Use for every new file")),
+          h("div", { class: "grow" }, h("strong", {}, c.label), " ", h("span", { class: "badge" }, t(`keys.kind.${c.kind}`)), h("br", {}), h("code", { class: "muted" }, c.fingerprint)),
+          h("div", { class: "choice" }, always, h("label", { for: id }, t("keys.saved.always"))),
           remove,
         ),
       );
@@ -201,10 +194,10 @@ function contactsCard(ctx: Ctx): HTMLElement {
   };
   fill(ctx.info.contacts);
 
-  const label = h("input", { type: "text", id: "contact-label", placeholder: "Family recovery" });
+  const label = h("input", { type: "text", id: "contact-label", placeholder: t("keys.saved.namePlaceholder") });
   const key = h("textarea", { rows: "3", id: "contact-key", class: "key", spellcheck: "false", placeholder: "age1pq1…" });
   const always = h("input", { type: "checkbox", id: "contact-always", checked: true });
-  const add = h("button", { type: "button" }, "Save key");
+  const add = h("button", { type: "button" }, t("keys.saved.save"));
   add.addEventListener("click", () =>
     busy(add, out, async () => {
       fill(await api.addContact(label.value, key.value, always.checked));
@@ -217,22 +210,16 @@ function contactsCard(ctx: Ctx): HTMLElement {
   return h(
     "section",
     { class: "card" },
-    h("h2", {}, "Saved keys"),
-    h(
-      "p",
-      { class: "muted" },
-      "Public keys of other people who can open files you lock. Add the family recovery key here and keep ",
-      h("em", {}, "Use for every new file"),
-      " ticked, so a lost key never means lost files.",
-    ),
+    h("h2", {}, t("keys.saved.title")),
+    h("p", { class: "muted" }, t("keys.saved.intro", { always: t("keys.saved.always") })),
     list,
     h(
       "details",
       { open: ctx.info.contacts.length === 0 },
-      h("summary", {}, "Add a key"),
-      h("div", { class: "field" }, h("label", { for: "contact-label" }, "Name"), label),
-      h("div", { class: "field" }, h("label", { for: "contact-key" }, "Public key"), key),
-      h("div", { class: "choice" }, always, h("label", { for: "contact-always" }, "Use for every new file")),
+      h("summary", {}, t("keys.saved.add")),
+      h("div", { class: "field" }, h("label", { for: "contact-label" }, t("keys.saved.name")), label),
+      h("div", { class: "field" }, h("label", { for: "contact-key" }, t("keys.saved.publicKey")), key),
+      h("div", { class: "choice" }, always, h("label", { for: "contact-always" }, t("keys.saved.always"))),
       h("div", { class: "actions" }, add),
     ),
     out,

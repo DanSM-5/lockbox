@@ -1,4 +1,5 @@
 import { h } from "../dom.ts";
+import { t } from "../i18n/index.ts";
 import type { Ctx } from "./context.ts";
 
 export function renderHome(root: HTMLElement, ctx: Ctx): void {
@@ -6,8 +7,8 @@ export function renderHome(root: HTMLElement, ctx: Ctx): void {
     ? h(
         "div",
         { class: "notice info", role: "status" },
-        h("p", {}, "Welcome! Before locking files for yourself, create your key."),
-        h("button", { type: "button", class: "primary", onclick: () => ctx.go("keys") }, "Create my key"),
+        h("p", {}, t("home.welcome")),
+        h("button", { type: "button", class: "primary", onclick: () => ctx.go("keys") }, t("home.createKey")),
       )
     : null;
   root.append(h("h1", { class: "sr-only" }, "Lockbox"));
@@ -20,17 +21,17 @@ export function renderHome(root: HTMLElement, ctx: Ctx): void {
         "button",
         { type: "button", class: "big", onclick: () => ctx.go("lock") },
         h("span", { class: "big-icon", "aria-hidden": "true" }, "🔒"),
-        h("span", { class: "big-title" }, "Lock files"),
-        h("span", { class: "big-hint" }, "Put files and folders into one locked file"),
+        h("span", { class: "big-title" }, t("home.lock")),
+        h("span", { class: "big-hint" }, t("home.lock.hint")),
       ),
       h(
         "button",
         { type: "button", class: "big", onclick: () => ctx.go("unlock") },
         h("span", { class: "big-icon", "aria-hidden": "true" }, "🔓"),
-        h("span", { class: "big-title" }, "Unlock a file"),
-        h("span", { class: "big-hint" }, "Get your files back from a locked file"),
+        h("span", { class: "big-title" }, t("home.unlock")),
+        h("span", { class: "big-hint" }, t("home.unlock.hint")),
       ),
     ),
-    h("p", { class: "drop-hint" }, "…or drop files, folders or a locked file anywhere on this window."),
+    h("p", { class: "drop-hint" }, t("home.drop")),
   );
 }

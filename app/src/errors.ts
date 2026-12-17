@@ -1,4 +1,9 @@
-// Turns backend errors into plain sentences. The backend sends { code, message } (UiError).
+// Turns backend errors into plain sentences in the UI language. The backend sends
+// { code, message } (UiError); `message` is technical English, shown only as a detail.
+
+import { t } from "./i18n/index.ts";
+import type { MessageKey } from "./i18n/index.ts";
+import { NotInApp } from "./tauri.ts";
 
 export interface UiError {
   code: string;
@@ -11,37 +16,38 @@ export interface Friendly {
   detail?: string;
 }
 
-const MESSAGES: Record<string, string> = {
-  wrongPassphrase: "That passphrase isn't right. Check that Caps Lock is off and try again.",
-  wrongKey: "Your key can't open this file. It was locked for someone else.",
-  notEncrypted: "This isn't a Lockbox file, so there is nothing to unlock.",
-  corrupt: "This file is damaged or was changed after it was locked. Nothing was unlocked.",
-  outputExists: "Something with that name is already there. Choose another name.",
-  cancelled: "Stopped. Nothing was saved.",
-  noKey: "You don't have a key yet. Create or import one on the Keys page first.",
-  busy: "Lockbox is still busy with something else. Wait for it to finish.",
-  invalidKey: "That key doesn't look right. Copy the whole key and try again.",
-  duplicate: "This key is already saved.",
-  io: "Lockbox couldn't read or write a file.",
-};
+/** Codes with their own sentence. Those in WITH_DETAIL also show the technical message. */
+const KNOWN = new Set([
+  "wrongPassphrase",
+  "wrongKey",
+  "notEncrypted",
+  "corrupt",
+  "outputExists",
+  "cancelled",
+  "noKey",
+  "busy",
+  "invalidKey",
+  "sshOwnKey",
+  "mixedKeyKinds",
+  "duplicate",
+  "missingLabel",
+  "io",
+]);
+const WITH_DETAIL = new Set(["io", "invalidKey"]);
 
 export function isUiError(e: unknown): e is UiError {
   return typeof e === "object" && e !== null && typeof (e as UiError).code === "string";
 }
 
 export function friendlyError(e: unknown): Friendly {
+  if (e instanceof NotInApp) return { title: t("error.notInApp") };
   if (isUiError(e)) {
-    const title = MESSAGES[e.code];
-    if (title) return e.code === "io" || e.code === "invalidKey" ? { title, detail: e.message } : { title };
-    return { title: capitalise(e.message) };
+    if (KNOWN.has(e.code)) {
+      const title = t(`error.${e.code}` as MessageKey);
+      return WITH_DETAIL.has(e.code) ? { title, detail: e.message } : { title };
+    }
+    return { title: t("error.generic"), detail: e.message };
   }
-  if (e instanceof Error) return { title: "Something went wrong.", detail: e.message };
-  return { title: "Something went wrong.", detail: String(e) };
-}
-
-function capitalise(s: string): string {
-  const t = s.trim();
-  if (!t) return "Something went wrong.";
-  const first = t.charAt(0).toUpperCase() + t.slice(1);
-  return /[.!?]$/.test(first) ? first : `${first}.`;
+  if (e instanceof Error) return { title: t("error.generic"), detail: e.message };
+  return { title: t("error.generic"), detail: String(e) };
 }

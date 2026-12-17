@@ -8,17 +8,19 @@
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <a class="skip" href="#app">Skip to content</a>
+    <!-- Text is filled from the dictionaries (data-i18n) when the app starts. -->
+    <a class="skip" href="#app" data-i18n="app.skip"></a>
     <header class="topbar no-print">
       <a href="#home" class="brand"><img src="icon.png" alt="" width="32" height="32" />Lockbox</a>
-      <nav aria-label="Main">
-        <a href="#lock">Lock</a>
-        <a href="#unlock">Unlock</a>
-        <a href="#keys">Keys</a>
-        <a href="#help">Help</a>
+      <nav data-i18n-label="app.nav">
+        <a href="#lock" data-i18n="nav.lock"></a>
+        <a href="#unlock" data-i18n="nav.unlock"></a>
+        <a href="#keys" data-i18n="nav.keys"></a>
+        <a href="#settings" data-i18n="nav.settings"></a>
+        <a href="#help" data-i18n="nav.help"></a>
       </nav>
     </header>
     <main id="app" tabindex="-1"></main>
-    <div id="drop-hint" class="drop-hint-overlay no-print" hidden>Drop to add</div>
+    <div id="drop-hint" class="drop-hint-overlay no-print" hidden data-i18n="app.dropHint"></div>
   </body>
 </html>
