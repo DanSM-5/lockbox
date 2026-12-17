@@ -22,6 +22,8 @@ pub enum Error {
     Corrupt(String),
     /// A key or recipient string could not be parsed.
     InvalidKey(String),
+    /// Post-quantum and classic/SSH keys were mixed; age can't put both in one file.
+    MixedKeyKinds,
     /// The operation was cancelled by the caller.
     Cancelled,
 }
@@ -39,6 +41,7 @@ pub enum ErrorCode {
     Corrupt = 7,
     InvalidKey = 8,
     Cancelled = 9,
+    MixedKeyKinds = 10,
 }
 
 impl Error {
@@ -53,6 +56,7 @@ impl Error {
             Error::Corrupt(_) => ErrorCode::Corrupt,
             Error::InvalidKey(_) => ErrorCode::InvalidKey,
             Error::Cancelled => ErrorCode::Cancelled,
+            Error::MixedKeyKinds => ErrorCode::MixedKeyKinds,
         }
     }
 
@@ -74,6 +78,9 @@ impl fmt::Display for Error {
             Error::Corrupt(m) => write!(f, "the file is damaged or was modified: {m}"),
             Error::InvalidKey(m) => write!(f, "invalid key: {m}"),
             Error::Cancelled => f.write_str("cancelled"),
+            Error::MixedKeyKinds => {
+                f.write_str("post-quantum and classic keys can't be used together in one file")
+            }
         }
     }
 }

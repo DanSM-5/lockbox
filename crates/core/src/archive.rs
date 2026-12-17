@@ -151,14 +151,66 @@ impl<R: Read> Read for ExactReader<'_, R> {
     }
 }
 
+/// An archive entry that was skipped or changed while unpacking. Structured, so frontends can
+/// describe it in the user's language; `Display` gives English.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Warning {
+    /// Absolute path or `..`: refused.
+    UnsafePath { path: String },
+    /// A name not allowed on this system was adjusted.
+    Renamed { path: String, to: String },
+    /// A link pointing outside the folder: refused.
+    LinkOutside { path: String },
+    /// Links can't be created on this system (Windows).
+    LinkUnsupported { path: String },
+    /// Hard links, devices, FIFOs and other special entries.
+    Unsupported { path: String },
+}
+
+impl Warning {
+    /// The archive path concerned.
+    pub fn path(&self) -> &str {
+        match self {
+            Warning::UnsafePath { path }
+            | Warning::Renamed { path, .. }
+            | Warning::LinkOutside { path }
+            | Warning::LinkUnsupported { path }
+            | Warning::Unsupported { path } => path,
+        }
+    }
+
+    /// A stable identifier for the kind of warning.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Warning::UnsafePath { .. } => "unsafePath",
+            Warning::Renamed { .. } => "renamed",
+            Warning::LinkOutside { .. } => "linkOutside",
+            Warning::LinkUnsupported { .. } => "linkUnsupported",
+            Warning::Unsupported { .. } => "unsupported",
+        }
+    }
+}
+
+impl std::fmt::Display for Warning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Warning::UnsafePath { path } => write!(f, "skipped unsafe path: {path}"),
+            Warning::Renamed { path, to } => write!(f, "renamed {path} to {to}"),
+            Warning::LinkOutside { path } => write!(f, "skipped link {path}: it points outside the folder"),
+            Warning::LinkUnsupported { path } => write!(f, "skipped link {path}: links are not supported here"),
+            Warning::Unsupported { path } => write!(f, "skipped {path}: unsupported entry type"),
+        }
+    }
+}
+
 /// What happened during unpacking that the user should know about.
 #[derive(Debug, Default)]
 pub struct UnpackReport {
     pub files: u64,
     pub dirs: u64,
     pub bytes: u64,
-    /// Entries skipped or renamed, in plain words.
-    pub warnings: Vec<String>,
+    /// Entries skipped or renamed.
+    pub warnings: Vec<Warning>,
 }
 
 /// Unpacks a tar stream into `root`, which must be an empty directory created for this purpose.
@@ -176,14 +228,14 @@ pub(crate) fn unpack<R: Read>(input: R, root: &Path, windows_names: bool, tracke
         let raw = entry.path_bytes().into_owned();
         let display = String::from_utf8_lossy(&raw).into_owned();
         let Some((rel, renamed)) = safe_relative(&display, windows_names) else {
-            report.warnings.push(format!("skipped unsafe path: {display}"));
+            report.warnings.push(Warning::UnsafePath { path: display });
             continue;
         };
         if rel.as_os_str().is_empty() {
             continue;
         }
         if renamed {
-            report.warnings.push(format!("renamed {display} to {}", rel.display()));
+            report.warnings.push(Warning::Renamed { path: display.clone(), to: rel.display().to_string() });
         }
         tracker.set_current(&display);
         let dest = root.join(&rel);
@@ -211,16 +263,16 @@ pub(crate) fn unpack<R: Read>(input: R, root: &Path, windows_names: bool, tracke
                     .map(|b| PathBuf::from(String::from_utf8_lossy(&b).into_owned()))
                     .unwrap_or_default();
                 if cfg!(windows) {
-                    report.warnings.push(format!("skipped link {display} (links are not supported on Windows)"));
+                    report.warnings.push(Warning::LinkUnsupported { path: display });
                 } else if link_stays_inside(&rel, &target) {
                     links.push((dest, target));
                 } else {
-                    report.warnings.push(format!("skipped link {display}: it points outside the folder"));
+                    report.warnings.push(Warning::LinkOutside { path: display });
                 }
             }
             tar::EntryType::XGlobalHeader | tar::EntryType::XHeader | tar::EntryType::GNULongName | tar::EntryType::GNULongLink => {}
-            other => {
-                report.warnings.push(format!("skipped {display} (unsupported entry type {other:?})"));
+            _ => {
+                report.warnings.push(Warning::Unsupported { path: display });
             }
         }
     }

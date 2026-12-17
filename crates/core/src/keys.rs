@@ -103,9 +103,7 @@ pub fn check_compatible(recipients: &[String]) -> Result<()> {
         }
     }
     if pq && classic {
-        return Err(Error::InvalidKey(
-            "post-quantum and classic keys can't be used together in one file".into(),
-        ));
+        return Err(Error::MixedKeyKinds);
     }
     Ok(())
 }
@@ -214,7 +212,7 @@ mod tests {
         let pq = generate(KeyKind::PostQuantum).unwrap().recipient;
         let classic = generate(KeyKind::Classic).unwrap().recipient;
         assert!(check_compatible(&[pq.clone(), pq.clone()]).is_ok());
-        assert!(check_compatible(&[pq, classic]).is_err());
+        assert!(matches!(check_compatible(&[pq, classic]), Err(Error::MixedKeyKinds)));
         assert!(recipient_kind("hello").is_err());
         assert_eq!(
             recipient_kind("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHsKLqeplhpW+uObz5dvMgjz1OxfM/XXUB+VHtZ6isGN").unwrap(),

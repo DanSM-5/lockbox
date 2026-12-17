@@ -24,6 +24,8 @@ typedef enum LbStatus {
   LB_STATUS_CORRUPT = 7,
   LB_STATUS_INVALID_KEY = 8,
   LB_STATUS_CANCELLED = 9,
+  // Post-quantum and classic keys can't be mixed in one file.
+  LB_STATUS_MIXED_KEY_KINDS = 10,
   // A NULL pointer, bad UTF-8 or a too-small `struct_size`.
   LB_STATUS_INVALID_ARGUMENT = 100,
   // An unexpected internal failure (a bug).

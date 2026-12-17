@@ -60,6 +60,8 @@ fn parent_and_absolute_paths_are_skipped() {
     let (tmp, r) = unlock_raw(t);
     let r = r.unwrap();
     assert_eq!(r.report.warnings.len(), 3, "{:?}", r.report.warnings);
+    assert!(r.report.warnings.iter().all(|w| matches!(w, Warning::UnsafePath { .. })));
+    assert_eq!(r.report.warnings[0].path(), "../escaped.txt");
     assert!(!tmp.path().join("escaped.txt").exists());
     assert!(!tmp.path().join("escaped2.txt").exists());
     assert!(!Path::new("/tmp/lockbox-absolute-test.txt").exists());
@@ -84,6 +86,7 @@ fn links_cannot_be_used_to_escape() {
     assert!(r.output.join("abs").symlink_metadata().is_err());
     assert_eq!(fs::read_link(r.output.join("good-link")).unwrap(), Path::new("target.txt"));
     assert_eq!(r.report.warnings.len(), 2, "{:?}", r.report.warnings);
+    assert_eq!(r.report.warnings.iter().map(Warning::kind).collect::<Vec<_>>(), ["linkOutside", "linkOutside"]);
 }
 
 #[test]

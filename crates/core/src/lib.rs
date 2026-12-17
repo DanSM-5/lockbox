@@ -30,7 +30,7 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
 pub use age::secrecy::{self, ExposeSecret, SecretString};
-pub use archive::{EntryInfo, EntryKind, UnpackReport};
+pub use archive::{EntryInfo, EntryKind, UnpackReport, Warning};
 pub use cipher::{DecryptKey, EncryptKey, KeyRequirement, Protocol};
 pub use compression::Compression;
 pub use error::{Error, ErrorCode, Result};

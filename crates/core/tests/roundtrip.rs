@@ -101,7 +101,7 @@ fn mixing_post_quantum_and_classic_is_refused() {
     let classic = keys::generate(KeyKind::Classic).unwrap().recipient;
     let out = tmp.path().join("m.tar.age");
     let err = lock_with(vec![src], out.clone(), EncryptKey::Recipients(vec![pq, classic]), Compression::None).unwrap_err();
-    assert!(matches!(err, Error::InvalidKey(_)));
+    assert!(matches!(err, Error::MixedKeyKinds));
     assert!(!out.exists());
 }
 

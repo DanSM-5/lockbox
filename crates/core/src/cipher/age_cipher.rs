@@ -155,9 +155,7 @@ pub(crate) fn abbreviate(s: &str) -> String {
 
 fn map_encrypt(e: EncryptError) -> Error {
     match e {
-        EncryptError::IncompatibleRecipients { .. } => Error::InvalidKey(
-            "post-quantum and classic keys can't be used together in one file".into(),
-        ),
+        EncryptError::IncompatibleRecipients { .. } => Error::MixedKeyKinds,
         EncryptError::Io(e) => e.into(),
         other => Error::InvalidKey(other.to_string()),
     }

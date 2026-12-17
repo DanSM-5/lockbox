@@ -37,6 +37,8 @@ pub enum LbStatus {
     Corrupt = 7,
     InvalidKey = 8,
     Cancelled = 9,
+    /// Post-quantum and classic keys can't be mixed in one file.
+    MixedKeyKinds = 10,
     /// A NULL pointer, bad UTF-8 or a too-small `struct_size`.
     InvalidArgument = 100,
     /// An unexpected internal failure (a bug).
@@ -130,6 +132,7 @@ fn from_core(e: core::Error) -> LbStatus {
         core::ErrorCode::Corrupt => LbStatus::Corrupt,
         core::ErrorCode::InvalidKey => LbStatus::InvalidKey,
         core::ErrorCode::Cancelled => LbStatus::Cancelled,
+        core::ErrorCode::MixedKeyKinds => LbStatus::MixedKeyKinds,
     }
 }
 
@@ -362,7 +365,7 @@ pub unsafe extern "C" fn lb_unlock(
         let s = core::unlock(&uo, &Callback { f: progress, user, cancel }).map_err(from_core)?;
         if !report_out.is_null() {
             let items: Vec<String> = s.items.iter().map(|p| json_str(&p.to_string_lossy())).collect();
-            let warnings: Vec<String> = s.report.warnings.iter().map(|w| json_str(w)).collect();
+            let warnings: Vec<String> = s.report.warnings.iter().map(|w| json_str(&w.to_string())).collect();
             let json = format!(
                 r#"{{"output":{},"items":[{}],"files":{},"dirs":{},"bytes":{},"warnings":[{}]}}"#,
                 json_str(&s.output.to_string_lossy()),
