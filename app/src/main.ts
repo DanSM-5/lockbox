@@ -3,16 +3,20 @@
 import { api } from "./api.ts";
 import type { AppInfo } from "./api.ts";
 import { errorNotice } from "./dom.ts";
+import { resolveLanguage, setLanguage, translateStatic } from "./i18n/index.ts";
+import { getPreference, loadPreferences, onPreferenceChange, PREFERENCES } from "./preferences.ts";
 import { tauri } from "./tauri.ts";
+import { applyTheme } from "./theme.ts";
 import { renderBackup } from "./views/backup.ts";
 import type { Ctx, Route } from "./views/context.ts";
 import { renderHelp } from "./views/help.ts";
 import { renderHome } from "./views/home.ts";
 import { renderKeys } from "./views/keys.ts";
 import { addToLock, renderLock } from "./views/lock.ts";
+import { renderSettings } from "./views/settings.ts";
 import { openForUnlock, renderUnlock } from "./views/unlock.ts";
 
-const ROUTES: readonly Route[] = ["home", "lock", "unlock", "keys", "backup", "help"];
+const ROUTES: readonly Route[] = ["home", "lock", "unlock", "keys", "backup", "settings", "help"];
 const main = document.getElementById("app")!;
 
 let info: AppInfo;
@@ -48,6 +52,7 @@ function render(): void {
       case "unlock": renderUnlock(main, ctx); break;
       case "keys": renderKeys(main, ctx); break;
       case "backup": renderBackup(main, ctx); break;
+      case "settings": renderSettings(main, ctx); break;
       case "help": void renderHelp(main); break;
     }
   } catch (e) {
@@ -69,13 +74,35 @@ async function handlePaths(paths: string[]): Promise<void> {
   }
 }
 
+/** Picks the UI language from the preference and the system, and translates the page frame. */
+function applyLanguage(): void {
+  const code = resolveLanguage(getPreference(PREFERENCES.language), navigator.languages);
+  setLanguage(code);
+  document.documentElement.lang = code;
+  translateStatic(document);
+}
+
 async function start(): Promise<void> {
+  // System language and theme first, so even a startup error is shown in them.
+  applyLanguage();
+  applyTheme("system");
   try {
     await ctx.refresh();
   } catch (e) {
     main.replaceChildren(errorNotice(e));
     return;
   }
+  loadPreferences(info.preferences);
+  applyLanguage();
+  applyTheme(getPreference(PREFERENCES.theme));
+  onPreferenceChange((key) => {
+    if (key === PREFERENCES.language.key) {
+      applyLanguage();
+      render();
+    } else if (key === PREFERENCES.theme.key) {
+      applyTheme(getPreference(PREFERENCES.theme));
+    }
+  });
   window.addEventListener("hashchange", render);
   render();
 
