@@ -1,0 +1,19 @@
+{
+  "name": "lockbox-app",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lockbox desktop UI (vanilla TypeScript, no bundler)",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "marked": "18.4.2",
+    "typescript": "7.0.2"
+  }
+}
