@@ -17,6 +17,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-009 | 2026-12-17 | Keep the C ABI (`lockbox-ffi`) for future frontends | Accepted |
 | D-010 | 2026-12-17 | Dependencies: minimal, bundled into the binary, all tracked | Accepted |
 | D-011 | 2026-12-17 | User manual is `docs/manual.md`, shown in an in-app Help screen | Accepted |
+| D-012 | 2026-12-17 | Post-quantum age keys by default; classic and SSH keys still accepted | Accepted |
 
 ---
 
@@ -33,7 +34,8 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 
 ## D-002 — age first, OpenPGP later
 
-- **Decision:** ship with age (X25519 keys, passphrase mode, SSH keys). Add OpenPGP as a second
+- **Decision:** ship with age (post-quantum and X25519 keys, passphrase mode, SSH recipients;
+  see D-012). Add OpenPGP as a second
   `CipherBackend`, using the pure-Rust `pgp` crate.
 - **Why:** age is simpler for users and has no keyring/trust model to explain.
 - **Rejected for now:** Sequoia (LGPL + Nettle build on Windows), shelling out to GnuPG as a
@@ -124,4 +126,17 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 - **Decision:** the manual is written in `docs/manual.md`. At build time it is converted to HTML
   and embedded in the UI's Help screen, so it works offline. The Markdown converter is a
   build-time-only dependency.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-012 — Key type
+
+- **Decision:** Lockbox generates **post-quantum hybrid keys** (ML-KEM-768 + X25519,
+  `age1pq1…`) for each person and for the family recovery key. Classic X25519 (`age1…`) and SSH
+  public keys are still accepted as recipients, and SSH support stays enabled despite its extra
+  crates (RSA, AES, bcrypt-pbkdf).
+- **Why:** family archives live for decades; post-quantum keys protect them against "record now,
+  decrypt later". age refuses to mix post-quantum and classic recipients in one file, so Lockbox
+  checks this before locking and explains it.
+- **Consequence:** command-line recovery needs age ≥ 1.3. Public keys are about 2,000 characters,
+  so they are shared by copy/paste or file, not read aloud.
 - **Agreed by:** project owner, 2026-12-17.
