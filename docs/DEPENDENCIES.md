@@ -56,3 +56,24 @@ Tests use Node's built-in `node:test`; there is no test framework dependency.
 Rust toolchain (rustup), Node.js 22, `cbindgen` (C header), `gcc` and `pkg-config`, the
 WebKitGTK/GTK development libraries, and `age`, `tar`, `gzip`, `xz`, `zstd`, `bzip2` for the
 interoperability tests.
+
+## Continuous integration (`.github/workflows/release.yml`)
+
+Only GitHub's own actions are used, pinned to a major version:
+
+| Action | Why |
+|---|---|
+| `actions/checkout@v4` | Check out the requested ref |
+| `actions/setup-node@v4` | Node.js 22 for the UI build and scripts |
+| `actions/cache@v4` | Cache Cargo downloads and build output |
+| `actions/upload-artifact@v4` / `download-artifact@v4` | Pass build outputs to the release job |
+
+Other tools used in CI:
+
+| Tool | Where | Notes |
+|---|---|---|
+| `age` 1.4.0 | Test job | Official release tarball, verified against a pinned SHA-256; needed for the post-quantum interop tests (Ubuntu's package is too old) |
+| WebKitGTK/GTK dev packages, `patchelf`, `file` | Linux jobs | From Ubuntu's archive |
+| WiX Toolset | Windows build | Downloaded by `tauri build` to make the MSI |
+| linuxdeploy | Linux build | Downloaded by `tauri build` to make the AppImage |
+| `gh` | Release job | Preinstalled on GitHub runners; creates the draft release |
