@@ -11,6 +11,7 @@ deleted.
 - [The family recovery key](#the-family-recovery-key)
 - [Passphrases](#passphrases)
 - [Compression](#compression)
+- [Settings](#settings)
 - [Opening files without Lockbox](#opening-files-without-lockbox)
 - [Questions and problems](#questions-and-problems)
 
@@ -126,7 +127,20 @@ Compression makes locked files smaller. It does not affect security.
 | **No compression** | `.tar.age` | Photos, videos and music: they are already compressed. |
 | bzip2 (under *More*) | `.tar.bz2.age` | Only if someone asks for it. |
 
-Lockbox remembers your last choice.
+The default is set on the [Settings](#settings) page; you can still pick another for each file.
+
+## Settings
+
+The **Settings** page has:
+
+- **Language** — English or Spanish. *Same as the system* uses your computer's language when
+  Lockbox has it, and English otherwise.
+- **Theme** — light or dark. *Same as the system* follows your computer, and switches when it
+  does.
+- **Default compression** — what new locked files use unless you choose otherwise.
+
+Changes are saved straight away. The page also shows the Lockbox version and where your key
+and settings are kept.
 
 ## Opening files without Lockbox
 
