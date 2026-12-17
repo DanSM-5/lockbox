@@ -18,6 +18,8 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-010 | 2026-12-17 | Dependencies: minimal, bundled into the binary, all tracked | Accepted |
 | D-011 | 2026-12-17 | User manual is `docs/manual.md`, shown in an in-app Help screen | Accepted |
 | D-012 | 2026-12-17 | Post-quantum age keys by default; classic and SSH keys still accepted | Accepted |
+| D-013 | 2026-12-17 | App identifier `io.github.DanSM-5.lockbox` | Accepted |
+| D-014 | 2026-12-17 | Linux packages: AppImage, .deb and .rpm | Accepted |
 
 ---
 
@@ -139,4 +141,20 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   checks this before locking and explains it.
 - **Consequence:** command-line recovery needs age ≥ 1.3. Public keys are about 2,000 characters,
   so they are shared by copy/paste or file, not read aloud.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-013 — App identifier
+
+- **Decision:** `io.github.DanSM-5.lockbox`, matching where the project is published
+  (github.com/DanSM-5).
+- **Why it matters:** it names the per-user config folder holding the protected key
+  (`~/.config/io.github.DanSM-5.lockbox/`, `%APPDATA%\io.github.DanSM-5.lockbox\`) and the
+  package IDs. Changing it later moves people's keys, so it is fixed now.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-014 — Linux package formats
+
+- **Decision:** `tauri build` produces AppImage, .deb and .rpm on Linux (MSI on Windows, D-007).
+- **Notes:** AppImage bundles WebKitGTK and runs across distros; .deb/.rpm use the system
+  WebKitGTK. Flatpak, if wanted later, needs its own manifest outside Tauri.
 - **Agreed by:** project owner, 2026-12-17.
