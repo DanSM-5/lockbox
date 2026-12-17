@@ -28,6 +28,16 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-020 | 2026-12-17 | UI text in per-language dictionaries; English and Spanish; follows the system | Accepted |
 | D-021 | 2026-12-17 | Settings page with generic persisted preferences; theme follows the system | Accepted |
 | D-022 | 2026-12-17 | First release is 1.0.0 | Accepted |
+| D-023 | 2026-12-17 | Android client on Google Play; package `io.github.dansm5.lockbox` | Accepted |
+| D-024 | 2026-12-17 | Android signing: Play App Signing; CI signs with the owner's upload key, owner uploads | Accepted |
+| D-025 | 2026-12-17 | Android file access: copy through app storage with our own Kotlin plugin | Accepted |
+| D-026 | 2026-12-17 | Android 7.0+ (API 24), targets API 36; arm64, armv7 and x86_64 | Accepted |
+| D-027 | 2026-12-17 | Android extras: Share to Lockbox, print the key backup, APK on GitHub releases | Accepted |
+| D-028 | 2026-12-17 | Phone layout: tab bar, bottom or top as an Android-only setting | Accepted |
+| D-029 | 2026-12-17 | Android toolchain from nix-shell; build guide for nix and Windows (Scoop) | Accepted |
+| D-030 | 2026-12-17 | Android testing: owner's phone over adb; CI runs tests that need no emulator | Accepted |
+| D-031 | 2026-12-17 | Privacy policy and Play listing (English + Spanish) kept in the repo | Accepted |
+| D-032 | 2026-12-17 | Android auto backup includes the protected key and settings | Accepted |
 
 ---
 
@@ -239,4 +249,81 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 - **Decision:** the owner declared the project ready; the first release is tagged `v1.0.0`
   (D-016's pre-1.0 rule ends here). From now on, versions follow semver from 1.0.0:
   breaking changes to the file format, CLI or C ABI need a major version.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-023 — Android client
+
+- **Decision:** an Android app built from the same Tauri project and published on Google Play
+  under the owner's personal account (created before Nov 2023, so Play's 12-tester closed-test
+  rule doesn't apply). Package name `io.github.dansm5.lockbox`.
+- **Why a different ID:** Android package names can't contain `-`. The desktop keeps
+  `io.github.DanSM-5.lockbox` (D-013), so nobody's key folder moves. The package name is
+  permanent once published.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-024 — Android signing and upload
+
+- **Decision:** Play App Signing: Google holds the app-signing key; the owner generates and keeps
+  the **upload key**. The keystore and its passwords are GitHub secrets; the release workflow
+  builds a signed `.aab` and attaches it, and the owner uploads it in Play Console.
+- **Rejected:** uploading from CI (needs a service account and an upload action); signing by
+  hand.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-025 — Android file access
+
+- **Decision:** Android hands out `content://` URIs, not paths, and the dialog plugin can't pick
+  folders. A small Kotlin plugin of our own copies picked files and folders into the app's
+  private cache, the core runs unchanged on paths, and results are copied out to a file or
+  folder chosen with Android's own picker. The cache is cleared after each job and at start-up.
+- **Trade-off:** needs temporary space about the size of the files.
+- **Rejected:** refactoring the core to work on streams/file descriptors.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-026 — Android versions and CPU types
+
+- **Decision:** minimum Android 7.0 (API 24, Tauri's minimum); target API 36 as Play requires for
+  new apps. Native code for arm64-v8a, armeabi-v7a and x86_64.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-027 — Android extras in the first version
+
+- **Decision:** (1) appear in Android's Share menu: a shared `.age` file opens Unlock, other files
+  open Lock; (2) print the key backup through Android's print service (also "Save as PDF");
+  (3) attach a signed universal APK to GitHub releases for installing without Play.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-028 — Phone navigation
+
+- **Decision:** on small screens the navigation becomes a tab bar (icon + short label). Its
+  position, bottom (default) or top, is a preference shown in Settings on Android only.
+  Desktop layout is unchanged.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-029 — Android toolchain and build docs
+
+- **Decision:** an Android nix-shell (nixpkgs `androidenv`: SDK 36, build tools, NDK, JDK 17)
+  provides the toolchain on Linux/WSL; `~/Android` is left alone. A build guide covers desktop
+  and Android builds with nix, and on Windows with Scoop.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-030 — Android testing
+
+- **Decision:** manual testing on the owner's phone over adb (USB or wireless debugging). CI runs
+  only tests that need no emulator: Rust cross-builds for the Android targets and JVM unit
+  tests for the Kotlin plugin.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-031 — Privacy policy and store listing
+
+- **Decision:** `docs/privacy.md` and `docs/privacy.es.md` (Lockbox collects nothing), linked
+  from Play via github.com. Store listing text, graphics, screenshots and the Data safety and
+  content-rating answers live in `docs/play/`, in English and Spanish.
+- **Agreed by:** project owner, 2026-12-17.
+
+## D-032 — Android auto backup
+
+- **Decision:** Android's automatic backup includes Lockbox's settings and its key file, which
+  is always passphrase-protected, so a new or reset phone gets the key back. The app cache
+  (temporary copies of files) is excluded.
 - **Agreed by:** project owner, 2026-12-17.

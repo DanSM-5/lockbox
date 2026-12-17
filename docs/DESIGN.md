@@ -385,7 +385,8 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
    place; the `.deb` builds locally. Still to do: a first CI run, testing the MSI on Windows and
    the macOS build, and code signing.
 4b. ✅ **Spanish, Settings and dark theme.**
-5. **OpenPGP backend**, context-menu integration, optional macOS.
+5. ⏳ **Android client**: planned in [ANDROID.md](ANDROID.md) (D-023 to D-032).
+6. **OpenPGP backend**, context-menu integration, optional macOS.
 
 ## 12. Decisions
 
