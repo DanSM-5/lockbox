@@ -215,6 +215,10 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   every key (checked by the TypeScript compiler). The language follows the system when it is
   supported, otherwise English, and can be set on the Settings page. The manual is translated
   too (`docs/manual.es.md`). Adding a language means adding one dictionary and one manual.
+- **Spanish style:** neutral Latin American Spanish, addressing the user as "tú". Terms:
+  *clave* (key), *frase de contraseña* (passphrase), *bloquear / desbloquear* (lock / unlock).
+- **Default compression** moved from "whatever was last picked on the Lock page" to a setting
+  (D-021); picking a different compression on the Lock page applies to that file only.
 - Backend messages that reach the UI are codes, never English sentences, so the UI can
   translate them; only technical details (OS error text, paths) are shown as-is.
 - **Agreed by:** project owner, 2026-12-17.
