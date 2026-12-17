@@ -59,14 +59,14 @@ interoperability tests.
 
 ## Continuous integration (`.github/workflows/release.yml`)
 
-Only GitHub's own actions are used, pinned to a major version:
+Only GitHub's own actions are used, pinned to a major version (all on the Node 24 runtime):
 
 | Action | Why |
 |---|---|
-| `actions/checkout@v4` | Check out the requested ref |
-| `actions/setup-node@v4` | Node.js 22 for the UI build and scripts |
-| `actions/cache@v4` | Cache Cargo downloads and build output |
-| `actions/upload-artifact@v4` / `download-artifact@v4` | Pass build outputs to the release job |
+| `actions/checkout@v7` | Check out the requested ref |
+| `actions/setup-node@v7` | Node.js 22 for the UI build and scripts |
+| `actions/cache@v6` | Cache Cargo downloads and build output |
+| `actions/upload-artifact@v7` / `download-artifact@v8` | Pass build outputs to the release job |
 
 Other tools used in CI:
 
