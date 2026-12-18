@@ -23,13 +23,13 @@ The user manual is [docs/manual.md](docs/manual.md); the app shows it on its Hel
 | `crates/core` | `lockbox-core`, the library: tar → compress → encrypt pipeline, safe extraction, keys |
 | `crates/cli` | `lockbox`, a command-line tool on the same core |
 | `crates/ffi` | C ABI (`include/lockbox.h`) for frontends in other languages |
-| `app/` | Tauri desktop app: TypeScript UI in `src/`, Rust backend in `src-tauri/` |
+| `app/` | Tauri app (desktop and Android): TypeScript UI in `src/`, Rust backend in `src-tauri/` |
 | `docs/` | [Design](docs/DESIGN.md), [decision log](docs/DECISIONS.md), [dependencies](docs/DEPENDENCIES.md), [manual](docs/manual.md) |
 
 ## Develop
 
-Everything runs inside the Nix shell, which provides Node, cbindgen, the WebKitGTK libraries and
-the `age`/`tar` tools used by the interoperability tests. Rust comes from rustup.
+See [docs/BUILDING.md](docs/BUILDING.md) for setting up Linux/WSL (Nix) or Windows (Scoop), and
+for Android builds. In short, on Linux:
 
 ```sh
 nix-shell
@@ -37,9 +37,6 @@ cd app && npm ci          # dev tools only: typescript 7, @tauri-apps/cli, marke
 npx tauri dev             # run the app
 npx tauri build           # MSI on Windows; AppImage, .deb and .rpm on Linux
 ```
-
-On WSL the app opens through WSLg. If the window stays blank, try
-`WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 
 Command-line tool:
 

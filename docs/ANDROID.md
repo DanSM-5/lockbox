@@ -1,6 +1,6 @@
 # Android client: plan
 
-Status: **planned**. Decisions D-023 to D-032 in [DECISIONS.md](DECISIONS.md).
+Status: steps 1–2 done (toolchain, Android project); step 3 next. Decisions D-023 to D-032 in [DECISIONS.md](DECISIONS.md).
 
 ## 1. Goal
 
