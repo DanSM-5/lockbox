@@ -39,6 +39,11 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-031 | 2026-12-17 | Privacy policy and Play listing (English + Spanish) kept in the repo | Accepted |
 | D-032 | 2026-12-17 | Android auto backup includes the protected key and settings | Accepted |
 | D-033 | 2026-12-18 | Android versionCode is a counter, raised by 1 for each Play upload | Accepted |
+| D-034 | 2026-12-18 | Share keys by QR code: show on desktop and Android, scan on Android, read from images everywhere | Accepted |
+| D-035 | 2026-12-18 | Private key QR is protected by a one-time transfer code | Accepted |
+| D-036 | 2026-12-18 | QR encoding: public keys in capitals, no compression | Accepted |
+| D-037 | 2026-12-18 | QR libraries: `qrcode` and `rqrr` (Rust), ZXing + CameraX (Android), all offline | Accepted |
+| D-038 | 2026-12-18 | OS authentication before revealing or changing the private key, on top of the passphrase | Accepted |
 
 ---
 
@@ -341,4 +346,64 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 - **Why:** Play only needs the code to be higher on each upload and never shows it; versions
   that don't go to Play (desktop-only fixes) shouldn't use one up. This is how the owner
   manages their other apps.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-034 — Sharing keys by QR code
+
+- **Decision:** on desktop and Android, Lockbox shows a QR code for your public key, for any
+  saved key, and (D-035) for your private key; the printed backup sheet gets a QR of the secret
+  key. Android scans QR codes with the camera. Every platform can read a QR from an image (a
+  photo or screenshot). A public key also has Share/Copy as text. A scan recognises the kind
+  of key and offers the matching step: save someone's key, or set up your own.
+- **Why:** post-quantum public keys are ~2,000 characters, too long to type or read aloud;
+  moving a key to a new phone should be a scan.
+- **Camera:** the permission is optional (`required="false"`), used only on the device; the
+  privacy policy and Play Data safety answers say so.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-035 — Private key transfer code
+
+- **Decision:** the private key QR holds the key encrypted (age passphrase file, armored) with a
+  random one-time code that Lockbox shows as text next to the QR, never inside it. The code is
+  12 characters from Crockford's base32 in three groups (`K7QM-2XRA-9PTF`, ~60 bits), new every
+  time. The receiver scans, types the code, then chooses its own passphrase for that device.
+  The sender first proves it's them (D-038 and the Lockbox passphrase).
+- **Safety:** the QR hides after 2 minutes; on Android, screenshots and screen recording are
+  blocked while it shows; a warning says only to scan it with your own device. The QR is a
+  standard age file, so `age -d` with the code also opens it.
+- **Why:** a photo of the QR alone is useless, and a weak passphrase isn't exposed to guessing.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-036 — QR encoding
+
+- **Decision:** public keys are written in capitals (QR alphanumeric mode: ~125×125 modules
+  instead of ~149 for a post-quantum key), and Lockbox lowercases them when scanning (the age
+  CLI rejects capitals). Other payloads are the text as is. No compression: key material is
+  random, so it doesn't compress.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-037 — QR libraries
+
+- **Decision:** `qrcode` (Rust, no default features) makes the QR as SVG for every platform.
+  Android scans with ZXing core (Apache-2.0) and AndroidX CameraX in our own plugin, and reads
+  images with ZXing too. Desktop reads images by letting the WebView decode the picture and
+  `rqrr` (pure Rust) find the QR, so no image-decoding crates are added. Everything runs on the
+  device; no online service is used.
+- **Rejected:** Google ML Kit (via the official Tauri barcode plugin): offline but closed-source
+  and larger. A JavaScript decoder in the WebView: slower, and needs camera plumbing.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-038 — OS authentication
+
+- **Decision:** before showing the private key QR or the backup sheet, saving a protected key
+  copy, or changing the passphrase, Lockbox asks the operating system to confirm it's the
+  device's owner, **in addition** to the Lockbox passphrase (which still decrypts the key):
+  Android: fingerprint, face or screen lock (AndroidX Biometric); Windows: Windows Hello;
+  macOS: Touch ID or the account password (LocalAuthentication); Linux: polkit asking for the
+  user's own password, with a rule the `.deb` and `.rpm` install (the AppImage can't, so there
+  only the passphrase is asked).
+- **No screen lock set up:** the passphrase alone is accepted, with a note that setting one up
+  adds protection.
+- **Not now:** unlocking the key with a fingerprint instead of the passphrase (a copy in the OS
+  key store) would be a separate feature.
 - **Agreed by:** project owner, 2026-12-18.

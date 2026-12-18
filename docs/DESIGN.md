@@ -388,6 +388,8 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
    the macOS build, and code signing.
 4b. ✅ **Spanish, Settings and dark theme.**
 5. ⏳ **Android client**: planned in [ANDROID.md](ANDROID.md) (D-023 to D-032).
+5b. ⏳ **Sharing keys by QR code**, with OS authentication: planned in
+   [KEY-SHARING.md](KEY-SHARING.md) (D-034 to D-038).
 6. **OpenPGP backend**, context-menu integration, optional macOS.
 
 ## 12. Decisions
