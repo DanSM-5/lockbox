@@ -1,6 +1,6 @@
 # Android client: plan
 
-Status: steps 1–6 done (toolchain, Android project, file bridge, phone UI, Share and printing, release workflow); step 7 next.
+Status: steps 1–6 done (toolchain, Android project, file bridge, phone UI, Share and printing, release workflow; CI build checked on two phones). Step 7 is deferred to the end of the QR feature, as step 8 of [KEY-SHARING.md](KEY-SHARING.md), so the material covers it.
 
 ## 1. Goal
 

@@ -1,6 +1,6 @@
 # Sharing keys by QR code: plan
 
-Status: planned (decisions D-034 to D-038); step 1 next.
+Status: planned (decisions D-034 to D-038); step 1 next. Step 8 is the Play material deferred from the Android plan.
 
 ## 1. Goal
 
@@ -85,8 +85,12 @@ passphrase. `notSetUp` continues with the passphrase alone and shows a one-time 
    packages, and the gated actions.
 6. **Android camera scanner**: a scan screen in our plugin (CameraX preview + ZXing), the camera
    permission (optional), and its request flow.
-7. **Docs and store**: manual (English and Spanish), privacy policy and Play Data safety
-   (camera on device only), `DEPENDENCIES.md`.
+7. **Docs**: manual (English and Spanish) for QR sharing and OS authentication,
+   `DEPENDENCIES.md`.
+8. **Play material** (Android plan step 7, deferred here): privacy policy (English and Spanish,
+   including the camera on device only), Play listing, graphics and screenshots, Data safety
+   and content rating answers, and the Android section of the manual. Then the owner's first
+   Play upload (Android plan step 8).
 
 ## 7. New dependencies
 
