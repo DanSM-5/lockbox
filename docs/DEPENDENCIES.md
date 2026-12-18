@@ -51,6 +51,28 @@ Tests use Node's built-in `node:test`; there is no test framework dependency.
 | WebKitGTK 4.1, GTK 3 | Linux | System packages for .deb/.rpm; bundled inside the AppImage |
 | `xdg-open` / `explorer` | Linux / Windows | "Open folder" and web links in the manual |
 
+## Android (`app/src-tauri/gen/android`)
+
+The Android project comes from Tauri's template (`tauri android init`, D-023). Gradle downloads
+these from Google's Maven and Maven Central; versions are pinned in the Gradle files.
+
+| Dependency | Version | License | Why | How it ships |
+|---|---|---|---|---|
+| Gradle (wrapper) | 9.9.2 | Apache-2.0 | Android build tool | Build time only |
+| Android Gradle Plugin | 9.5.2 | Apache-2.0 | Builds the APK/AAB | Build time only |
+| Kotlin Gradle plugin | 2.2.10 | Apache-2.0 | Compiles the Kotlin activity and Tauri's Android code | Build time only |
+| `androidx.webkit:webkit` | 1.14.0 | Apache-2.0 | WebView helpers used by Tauri | In the APK |
+| `androidx.appcompat:appcompat` | 1.7.1 | Apache-2.0 | Base activity (Tauri) | In the APK |
+| `androidx.activity:activity-ktx` | 1.10.1 | Apache-2.0 | Edge-to-edge and activity results (Tauri, dialog plugin) | In the APK |
+| `com.google.android.material:material` | 1.12.0 | Apache-2.0 | App theme (template) | In the APK |
+| `androidx.lifecycle:lifecycle-process` | 2.10.0 | Apache-2.0 | App lifecycle events (Tauri) | In the APK |
+| `junit:junit` | 4.13.2 | EPL-1.0 | JVM unit tests | Test only |
+
+Toolchain (`shell-android.nix`, D-029): Android SDK platform 36, build tools 36.0.0, NDK
+29.0.14206865, JDK 17, plus the rustup targets `aarch64-linux-android`,
+`armv7-linux-androideabi` and `x86_64-linux-android`. The core's C libraries (xz, zstd) are
+compiled with the NDK by their existing crates.
+
 ## Development tools (`shell.nix`)
 
 Rust toolchain (rustup), Node.js 22, `cbindgen` (C header), `gcc` and `pkg-config`, the
