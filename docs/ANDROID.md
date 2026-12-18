@@ -1,6 +1,6 @@
 # Android client: plan
 
-Status: steps 1–2 done (toolchain, Android project); step 3 next. Decisions D-023 to D-032 in [DECISIONS.md](DECISIONS.md).
+Status: steps 1–5 done (toolchain, Android project, file bridge, phone UI, Share and printing); step 6 next.
 
 ## 1. Goal
 
@@ -164,6 +164,12 @@ Each step ends with tests and a commit, or several.
 
 WSL needs mirrored networking for the phone to reach it. In `%UserProfile%\.wslconfig` put
 `[wsl2]` and then `networkingMode=mirrored`, then run `wsl --shutdown`.
+
+**Driving the screen from adb** (`adb shell input`) needs, on Xiaomi phones, "USB debugging
+(Security settings)", which Xiaomi only allows with a SIM card inserted. Without it, screens
+inside the app can still be driven through the WebView's DevTools port
+(`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`), but Android's own pickers
+and dialogs have to be tested by hand.
 
 **USB:** Developer options → **USB debugging** → on, and accept the prompt on the phone. WSL can't
 see USB devices by default; use [usbipd-win](https://github.com/dorssel/usbipd-win)
