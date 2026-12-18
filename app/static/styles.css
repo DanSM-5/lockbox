@@ -122,6 +122,9 @@ ul.items li, ul.contacts li {
   display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border);
 }
 .item-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Keep names readable on a phone: the size ("12 files, 27.5 MB") wraps before the name is cut. */
+ul.items .item-name { min-width: 45%; }
+ul.items li > .muted { text-align: right; }
 .grow { flex: 1; min-width: 0; word-break: break-all; }
 /* Saved keys: the name takes the line on a phone and the controls wrap under it, instead of
    the name shrinking to one letter wide (break-all lets it). */
