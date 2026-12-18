@@ -44,6 +44,8 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-036 | 2026-12-18 | QR encoding: public keys in capitals, no compression | Accepted |
 | D-037 | 2026-12-18 | QR libraries: `qrcode` and `rqrr` (Rust), ZXing + CameraX (Android), all offline | Accepted |
 | D-038 | 2026-12-18 | OS authentication before revealing or changing the private key, on top of the passphrase | Accepted |
+| D-039 | 2026-12-18 | Android release builds have no internet permission | Accepted |
+| D-040 | 2026-12-18 | Play listing: title "Lockbox Encrypt", English and Spanish screenshots in the light theme | Accepted |
 
 ---
 
@@ -406,4 +408,21 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   adds protection.
 - **Not now:** unlocking the key with a fingerprint instead of the passphrase (a copy in the OS
   key store) would be a separate feature.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-039 — No internet permission on Android
+
+- **Decision:** the `INTERNET` permission moves from the main Android manifest to the debug one.
+  Release builds (Play, GitHub) can't use the network, and the store page and the phone's app
+  info show it. Debug builds keep it because `tauri android dev` loads the UI from the PC.
+- **Why:** Lockbox never uses the network; the system then enforces what the privacy policy
+  promises.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-040 — Play listing
+
+- **Decision:** the Play title is **Lockbox Encrypt** in every language (the name inside the app
+  stays Lockbox). Screenshots come in an English and a Spanish set, in the light theme, taken
+  with test keys and sample files only.
+- **Why:** plain "Lockbox" is shared by many apps; a short suffix helps people find it.
 - **Agreed by:** project owner, 2026-12-18.
