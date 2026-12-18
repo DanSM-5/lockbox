@@ -44,10 +44,10 @@ pub fn strip_layers(file_name: &str) -> String {
 /// The counter goes before the extensions: `Photos (2).tar.gz.age`, `note (2).txt`.
 pub fn unique_path(dir: &Path, name: &str) -> PathBuf {
     let mut base = strip_layers(name);
-    if base == name {
-        if let Some((stem, _)) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty()) {
-            base = stem.to_owned();
-        }
+    if base == name
+        && let Some((stem, _)) = name.rsplit_once('.').filter(|(stem, _)| !stem.is_empty())
+    {
+        base = stem.to_owned();
     }
     let suffix = &name[base.len()..];
     let mut candidate = dir.join(name);
@@ -119,7 +119,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let f = dir.path().join("tax-return.pdf");
         std::fs::write(&f, b"").unwrap();
-        assert_eq!(suggest_base_name(&[f.clone()]), "tax-return");
+        assert_eq!(suggest_base_name(std::slice::from_ref(&f)), "tax-return");
         assert_eq!(suggest_base_name(&[dir.path().to_path_buf()]), dir.path().file_name().unwrap().to_string_lossy());
         assert!(suggest_base_name(&[f.clone(), f]).starts_with("Lockbox 20"));
     }
