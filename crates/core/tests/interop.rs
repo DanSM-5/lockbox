@@ -95,3 +95,23 @@ fn age_and_tar_files_open_with_lockbox() {
         assert_eq!(snapshot(&r.output.join("Family Photos")), snapshot(&src), "{c}");
     }
 }
+
+/// D-035: a key transfer is a plain age passphrase file, so `age -d` opens it with the code as
+/// shown. age reads passphrases only from a terminal, so it runs under `script` (util-linux).
+#[test]
+fn key_transfers_open_with_age() {
+    if !which("age") || !which("script") {
+        eprintln!("skipping transfer interop test: age or script not installed (run in nix-shell)");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let kp = keys::generate(KeyKind::PostQuantum).unwrap();
+    let code = share::new_transfer_code().unwrap();
+    fs::write(dir.path().join("t.age"), share::seal_transfer(&kp.identity, &code).unwrap()).unwrap();
+    sh(
+        &format!("(sleep 1; printf '%s\\n' '{}') | script -qec 'age -d -o out.txt t.age' /dev/null >/dev/null", code.expose_secret()),
+        dir.path(),
+    );
+    let out = SecretString::from(fs::read_to_string(dir.path().join("out.txt")).unwrap());
+    assert_eq!(keys::recipient_of(&out).unwrap(), kp.recipient);
+}

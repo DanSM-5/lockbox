@@ -23,6 +23,7 @@ mod error;
 pub mod keys;
 pub mod naming;
 mod progress;
+pub mod share;
 mod stream;
 
 use std::fs::{self, File};

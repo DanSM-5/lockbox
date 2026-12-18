@@ -13,4 +13,5 @@ flate2.workspace = true
 liblzma.workspace = true
 bzip2.workspace = true
 zstd.workspace = true
+getrandom.workspace = true
 tempfile.workspace = true

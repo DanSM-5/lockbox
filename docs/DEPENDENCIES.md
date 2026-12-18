@@ -16,6 +16,7 @@ runtime npm dependency.
 | `liblzma` | core | normal | 0.4 | MIT OR Apache-2.0 | xz | Bundled xz C source (0BSD), statically linked (`static` feature) |
 | `bzip2` | core | normal | 0.6 | MIT OR Apache-2.0 | bzip2 | Pure Rust (`libbz2-rs-sys`), compiled in |
 | `zstd` | core | normal | 0.14 | BSD-3-Clause | zstd | Bundled zstd C source (BSD), statically linked |
+| `getrandom` | core | normal | 0.4 | MIT OR Apache-2.0 | Random one-time transfer codes (D-035); already used inside `age`, so it adds no crates | Pure Rust, compiled in; uses the OS random source |
 | `tempfile` | core; cli, ffi, app (dev) | normal / dev | 3 | MIT OR Apache-2.0 | Hidden staging folder for safe unlocking; temp dirs in tests | Pure Rust, compiled in |
 | `tauri` | app | normal | 2.13 | Apache-2.0 OR MIT | Desktop shell, IPC, windows | Compiled in; uses the OS webview |
 | `tauri-plugin-dialog` | app | normal | 2.9 | Apache-2.0 OR MIT | Native open/save/folder dialogs (xdg-desktop-portal / GTK on Linux, Win32 on Windows) | Compiled in |

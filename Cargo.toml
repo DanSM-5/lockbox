@@ -17,6 +17,8 @@ liblzma = { version = "0.4", features = ["static"] }
 bzip2 = "0.6"
 zstd = { version = "0.14", default-features = false }
 tempfile = "3"
+# Already used inside age; depending on it directly adds no crates.
+getrandom = "0.4"
 
 [profile.release]
 lto = true
