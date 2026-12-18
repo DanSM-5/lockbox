@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 // Versioning (D-016) and changelog (D-017). The root Cargo.toml [workspace.package] version is
-// the single source of truth; this script keeps every other version field in step with it:
-// app/package.json (and its lock file), and the Android versionCode in tauri.android.conf.json.
+// the single source of truth; this script keeps every other version field in step with it
+// (app/package.json and its lock file) and manages the Android versionCode (D-033).
 //
 //   node scripts/version.mjs                  print the current version
 //   node scripts/version.mjs check            fail if any version field disagrees
 //   node scripts/version.mjs set 1.2.0        bump everywhere and add a CHANGELOG.md section
-//                                             (from conventional commits since the last tag)
-//   node scripts/version.mjs android-bump     add 1 to the Android versionCode only (D-033), for
-//                                             another Play upload of the same version
+//                                             (from conventional commits since the last tag);
+//                                             --android-bump also adds 1 to the versionCode
+//   node scripts/version.mjs android-bump     add 1 to the Android versionCode only
 //   node scripts/version.mjs notes 1.2.0      print that version's CHANGELOG section
 //
 // A new major version needs --allow-major (D-022: breaking changes to the file format, CLI or C ABI).
 //
-// Android versionCode: Play needs it to grow with every upload. `set` makes it
-// major × 1,000,000 + minor × 1,000 + patch, or one more than the current code if that's higher
-// (after android-bump), so it never goes down.
+// Android versionCode (tauri.android.conf.json, read by Gradle): a counter, unrelated to the
+// version, that Play needs to be higher on every upload. Raise it by 1 only for store releases.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -48,15 +47,9 @@ export function compareSemver(a, b) {
 
 const ANDROID_CONF = "app/src-tauri/tauri.android.conf.json";
 
-/** The versionCode a version gets: major × 1,000,000 + minor × 1,000 + patch. */
-export function derivedVersionCode(version) {
-  const v = parseSemver(version);
-  return v.major * 1_000_000 + v.minor * 1_000 + v.patch;
-}
-
-/** The versionCode for a new version: never lower than, nor equal to, the current one. */
-export function nextVersionCode(version, current) {
-  return Math.max(derivedVersionCode(version), (current ?? 0) + 1);
+/** A usable versionCode: a whole number from 1 up to Play's limit. */
+export function validVersionCode(code) {
+  return Number.isInteger(code) && code >= 1 && code <= 2_100_000_000;
 }
 
 function androidVersionCode() {
@@ -97,9 +90,7 @@ export function check() {
   const bad = Object.entries(fields).filter(([k, v]) => k !== "app/src-tauri/tauri.conf.json" && v !== want);
   if (fields["app/src-tauri/tauri.conf.json"] !== "(reads Cargo.toml)") bad.push(["app/src-tauri/tauri.conf.json", "must not set a version"]);
   const code = androidVersionCode();
-  if (!Number.isInteger(code) || code < derivedVersionCode(want)) {
-    bad.push([`${ANDROID_CONF} bundle.android.versionCode`, `${code} (must be at least ${derivedVersionCode(want)})`]);
-  }
+  if (!validVersionCode(code)) bad.push([`${ANDROID_CONF} bundle.android.versionCode`, `${code} (must be a whole number, 1 or more)`]);
   return { version: want, bad };
 }
 
@@ -194,7 +185,14 @@ function commitsSinceLastTag() {
 
 // ---- Commands
 
-function set(version, allowMajor) {
+function bumpVersionCode() {
+  const code = androidVersionCode();
+  if (!validVersionCode(code)) throw new Error(`${ANDROID_CONF} has no valid bundle.android.versionCode`);
+  writeAndroidVersionCode(code + 1);
+  return code + 1;
+}
+
+function set(version, allowMajor, androidBump) {
   const v = parseSemver(version);
   if (!v) throw new Error(`"${version}" is not a version like 1.2.0`);
   const current = cargoVersion();
@@ -210,8 +208,7 @@ function set(version, allowMajor) {
     if (json.packages?.[""]) json.packages[""].version = version;
     writeFileSync(path(file), JSON.stringify(json, null, 2) + "\n");
   }
-  const code = nextVersionCode(version, androidVersionCode());
-  writeAndroidVersionCode(code);
+  const code = androidBump ? bumpVersionCode() : androidVersionCode();
   // Refresh Cargo.lock's entries for our own crates (no network needed).
   execFileSync("cargo", ["update", "--workspace", "--offline", "--quiet"], { cwd: root, stdio: "inherit" });
 
@@ -245,12 +242,11 @@ function main(argv) {
       return 1;
     }
     case "set":
-      if (!arg) throw new Error("usage: version.mjs set X.Y.Z [--allow-major]");
-      set(arg, argv.includes("--allow-major"));
+      if (!arg) throw new Error("usage: version.mjs set X.Y.Z [--allow-major] [--android-bump]");
+      set(arg, argv.includes("--allow-major"), argv.includes("--android-bump"));
       return 0;
     case "android-bump": {
-      const code = (androidVersionCode() ?? derivedVersionCode(cargoVersion())) + 1;
-      writeAndroidVersionCode(code);
+      const code = bumpVersionCode();
       console.log(`Android versionCode is now ${code} (version stays ${cargoVersion()}). Commit it and build again for Play.`);
       return 0;
     }

@@ -7,7 +7,7 @@ plugins {
 }
 
 // The version comes from the root Cargo.toml, the project's single source (D-016); the
-// versionCode from tauri.android.conf.json, which scripts/version.mjs keeps in step (D-033).
+// versionCode is a counter in tauri.android.conf.json, raised for each Play upload (D-033).
 val cargoVersion: String = Regex("""(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"""")
     .find(rootProject.file("../../../../Cargo.toml").readText())
     ?.groupValues?.get(1)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cargoVersion, changelogSection, compareSemver, derivedVersionCode, insertSection, nextVersionCode, parseCommit, parseSemver, sectionFor } from "./version.mjs";
+import { cargoVersion, changelogSection, compareSemver, insertSection, parseCommit, parseSemver, sectionFor, validVersionCode } from "./version.mjs";
 
 test("semver parsing and ordering", () => {
   assert.deepEqual(parseSemver("0.2.10"), { major: 0, minor: 2, patch: 10, pre: null });
@@ -11,13 +11,10 @@ test("semver parsing and ordering", () => {
   assert.equal(compareSemver("1.0.0", "1.0.0"), 0);
 });
 
-test("the Android versionCode follows the version and never goes down", () => {
-  assert.equal(derivedVersionCode("1.0.1"), 1000001);
-  assert.equal(derivedVersionCode("2.13.7"), 2013007);
-  assert.equal(nextVersionCode("1.0.1", 1000000), 1000001);
-  // After android-bump re-uploads of 1.0.0 (1000000 → 1000003), 1.0.1 still goes up.
-  assert.equal(nextVersionCode("1.0.1", 1000003), 1000004);
-  assert.equal(nextVersionCode("1.1.0", null), 1001000);
+test("the Android versionCode must be a whole number Play accepts", () => {
+  assert.ok(validVersionCode(1));
+  assert.ok(validVersionCode(42));
+  for (const bad of [0, -1, 1.5, "1", null, undefined, 2_100_000_001]) assert.ok(!validVersionCode(bad), String(bad));
 });
 
 test("the workspace version is read from [workspace.package] only", () => {

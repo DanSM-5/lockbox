@@ -5,7 +5,7 @@
     "fileAssociations": [],
     "android": {
       "minSdkVersion": 24,
-      "versionCode": 1000000
+      "versionCode": 1
     }
   }
 }
