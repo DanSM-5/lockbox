@@ -44,6 +44,8 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            // Installs next to the release app (own data, "Lockbox (debug)" in src/debug), so
+            // testing never needs uninstalling the real app and its key.
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true

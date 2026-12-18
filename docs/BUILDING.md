@@ -105,7 +105,7 @@ Run these in `app/`, inside `nix-shell shell-android.nix` (Linux) or a terminal 
 # Debug APK for a 64-bit phone (fastest build), install it and start it:
 npx tauri android build --debug --apk --target aarch64
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
-adb shell am start -n io.github.dansm5.lockbox/.MainActivity
+adb shell am start -n io.github.dansm5.lockbox.debug/io.github.dansm5.lockbox.MainActivity
 
 # All three CPU types (what releases ship):
 npx tauri android build --apk --aab --target aarch64 armv7 x86_64
@@ -120,8 +120,8 @@ export ANDROID_KEYSTORE_FILE=/path/to/lockbox-upload.jks
 export ANDROID_KEYSTORE_PASSWORD=… ANDROID_KEY_ALIAS=upload ANDROID_KEY_PASSWORD=…
 ```
 
-A release build can't be installed over a debug build (they're signed with different keys):
-uninstall the debug app first, which deletes its key and settings.
+Debug builds are a separate app, `io.github.dansm5.lockbox.debug` ("Lockbox (debug)"), with
+their own key and settings, so they install next to the release app without touching it.
 
 To connect a phone with `adb` (USB or Wi-Fi), see [ANDROID.md §11](ANDROID.md#11-setting-up-the-phone-for-testing).
 
