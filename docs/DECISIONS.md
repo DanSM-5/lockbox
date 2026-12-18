@@ -38,6 +38,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-030 | 2026-12-17 | Android testing: owner's phone over adb; CI runs tests that need no emulator | Accepted |
 | D-031 | 2026-12-17 | Privacy policy and Play listing (English + Spanish) kept in the repo | Accepted |
 | D-032 | 2026-12-17 | Android auto backup includes the protected key and settings | Accepted |
+| D-033 | 2026-12-18 | The version script manages the Android versionCode, with a bump for Play re-uploads | Accepted |
 
 ---
 
@@ -329,3 +330,14 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   is always passphrase-protected, so a new or reset phone gets the key back. The app cache
   (temporary copies of files) is excluded.
 - **Agreed by:** project owner, 2026-12-17.
+
+## D-033 — Android versionCode
+
+- **Decision:** `scripts/version.mjs` manages every version field, including the Android
+  `versionCode` (kept in `tauri.android.conf.json`, read by Gradle). `set X.Y.Z` makes it
+  `major × 1,000,000 + minor × 1,000 + patch`, or one more than the current code if that is
+  higher, so it never goes down. `android-bump` adds 1 without changing the version, for
+  another Play upload of the same release. `check` fails if the code is below the version's.
+- **Why:** Play refuses an upload whose versionCode isn't higher than the last one, and a
+  rejected or replaced upload shouldn't force a new app version.
+- **Agreed by:** project owner, 2026-12-18.

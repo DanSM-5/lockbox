@@ -76,12 +76,13 @@ language.
 The version lives in one place: `[workspace.package] version` in the root `Cargo.toml`.
 
 ```sh
-node scripts/version.mjs              # current version
-node scripts/version.mjs set 0.2.0    # bump everywhere + new CHANGELOG.md section
-node scripts/version.mjs check        # fail if any version field disagrees
+node scripts/version.mjs               # current version
+node scripts/version.mjs set 1.1.0     # bump everywhere + new CHANGELOG.md section
+node scripts/version.mjs check         # fail if any version field disagrees
+node scripts/version.mjs android-bump  # Android versionCode + 1, to re-upload to Play
 ```
 
-To release: review `CHANGELOG.md`, commit, tag (`git tag -a v0.2.0 -m "Lockbox 0.2.0"`),
+To release: review `CHANGELOG.md`, commit, tag (`git tag -a v1.1.0 -m "Lockbox 1.1.0"`),
 push, then run **Actions → Release** on the tag with *publish* ticked. That creates a draft
 GitHub release with the Windows MSI, the Linux AppImage/.deb/.rpm, the macOS dmg, the Android
 APK and AAB (signed with the Play upload key) and the CLI + C library archives. The workflow can also build any branch or commit without publishing.
