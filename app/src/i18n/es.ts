@@ -91,6 +91,7 @@ export const es: Record<MessageKey, string> = {
   "home.lock.hint": "Guarda archivos y carpetas en un solo archivo bloqueado",
   "home.unlock": "Desbloquear un archivo",
   "home.unlock.hint": "Recupera tus archivos de un archivo bloqueado",
+  "home.share": "También puedes compartir archivos o un archivo bloqueado con Lockbox desde otras apps.",
   "home.drop": "…o suelta archivos, carpetas o un archivo bloqueado en cualquier parte de esta ventana.",
 
   // Lock

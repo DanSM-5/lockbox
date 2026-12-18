@@ -681,9 +681,28 @@ fn open_path(path: String) -> CmdResult<()> {
 }
 
 /// Paths given on the command line (e.g. double-clicking a .age file), for the UI to pick up.
+/// On Android: files shared with Lockbox (Share menu, "Open with") since the last call.
 #[tauri::command]
-fn startup_files() -> Vec<String> {
-    std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).exists()).collect()
+async fn startup_files(app: AppHandle) -> CmdResult<Vec<String>> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().take_shared()).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Ok(std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).exists()).collect())
+    }
+}
+
+/// Android: prints the current page (the key backup) with the system print service.
+#[tauri::command]
+async fn print_page(app: AppHandle, title: String) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().print(&title)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, title);
+        Err(UiError::new("notSupported", "desktop prints with window.print()"))
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -730,6 +749,7 @@ pub fn run() {
             cancel_job,
             open_path,
             startup_files,
+            print_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Lockbox");

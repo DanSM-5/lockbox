@@ -122,7 +122,18 @@ async function start(): Promise<void> {
     hint.hidden = true;
     void handlePaths(e.payload.paths).catch((err) => main.prepend(errorNotice(err)));
   });
-  await handlePaths(await api.startupFiles());
+  try {
+    await handlePaths(await api.startupFiles());
+  } catch (err) {
+    main.prepend(errorNotice(err));
+  }
+  // Android: files shared with Lockbox while it was in the background arrive when it comes back.
+  if (info.platform === "android") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      void api.startupFiles().then(handlePaths).catch((err) => main.prepend(errorNotice(err)));
+    });
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => void start());

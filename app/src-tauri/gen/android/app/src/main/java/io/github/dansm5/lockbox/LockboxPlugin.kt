@@ -3,6 +3,9 @@ package io.github.dansm5.lockbox
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.print.PrintManager
+import android.webkit.WebView
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
@@ -49,6 +52,11 @@ class BarsArgs {
     var dark: Boolean = false
 }
 
+@InvokeArg
+class PrintArgs {
+    var title: String = "Lockbox"
+}
+
 private class NoSpace : IOException("not enough free space")
 
 /**
@@ -62,6 +70,65 @@ private class NoSpace : IOException("not enough free space")
 class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
     private val io = Executors.newSingleThreadExecutor()
     private val resolver get() = activity.contentResolver
+    private var webView: WebView? = null
+
+    /** Files shared with Lockbox (Share menu or "Open with") that the UI hasn't collected yet. */
+    private val inbox = mutableListOf<Uri>()
+
+    override fun load(webView: WebView) {
+        this.webView = webView
+        receive(activity.intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        receive(intent)
+    }
+
+    private fun receive(intent: Intent?) {
+        if (intent == null) return
+        val uris = sharedUris(intent)
+        if (uris.isEmpty()) return
+        synchronized(inbox) { inbox.addAll(uris) }
+        // Don't pick the same share up again if the activity is recreated.
+        intent.action = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun sharedUris(intent: Intent): List<Uri> = when (intent.action) {
+        Intent.ACTION_SEND -> listOfNotNull(
+            if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri,
+        )
+        Intent.ACTION_SEND_MULTIPLE -> (
+            if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        ).orEmpty()
+        Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+        else -> emptyList()
+    }
+
+    /** Copies the files shared since the last call into `dir`; returns their paths (maybe none). */
+    @Command
+    fun takeShared(invoke: Invoke) {
+        val args = invoke.parseArgs(PickArgs::class.java)
+        val uris = synchronized(inbox) { inbox.toList().also { inbox.clear() } }
+        if (uris.isEmpty()) return invoke.resolve(paths(emptyList()))
+        background(invoke) { paths(copyIn(uris, File(args.dir))) }
+    }
+
+    // ---------- printing ----------
+
+    /** Prints the current page with Android's print service (which also offers "Save as PDF"). */
+    @Command
+    fun print(invoke: Invoke) {
+        val args = invoke.parseArgs(PrintArgs::class.java)
+        activity.runOnUiThread {
+            val view = webView ?: return@runOnUiThread invoke.reject("no webview", "io")
+            val printer = activity.getSystemService(Activity.PRINT_SERVICE) as PrintManager
+            printer.print(args.title, view.createPrintDocumentAdapter(args.title), null)
+            invoke.resolve()
+        }
+    }
 
     // ---------- system bars ----------
 

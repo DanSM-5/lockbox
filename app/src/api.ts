@@ -118,6 +118,7 @@ export const api = {
   exportFolder: (path: string) => call<string | null>("export_folder", { path }),
   discardTemp: (paths: string[]) => call<void>("discard_temp", { paths }),
   setSystemBars: (dark: boolean) => call<void>("set_system_bars", { dark }),
+  printPage: (title: string) => call<void>("print_page", { title }),
 
   describe: (paths: string[]) => call<Item[]>("describe", { paths }),
   suggestOutput: (inputs: string[], compression: Compression) =>

@@ -95,6 +95,7 @@ export const en = {
   "home.unlock": "Unlock a file",
   "home.unlock.hint": "Get your files back from a locked file",
   "home.drop": "…or drop files, folders or a locked file anywhere on this window.",
+  "home.share": "You can also share files or a locked file to Lockbox from other apps.",
 
   // Lock
   "lock.title": "Lock files",

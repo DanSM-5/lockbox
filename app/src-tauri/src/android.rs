@@ -71,6 +71,21 @@ impl Bridge {
         Ok(dir)
     }
 
+    /// Files shared with Lockbox since the last call, copied into app storage.
+    pub fn take_shared(&self) -> CmdResult<Vec<String>> {
+        let dir = self.fresh_dir()?;
+        let r: Reply = self.call("takeShared", json!({ "dir": dir }))?;
+        if r.paths.is_empty() {
+            let _ = std::fs::remove_dir(&dir);
+        }
+        Ok(r.paths)
+    }
+
+    pub fn print(&self, title: &str) -> CmdResult<()> {
+        let _: serde_json::Value = self.call("print", json!({ "title": title }))?;
+        Ok(())
+    }
+
     pub fn set_system_bars(&self, dark: bool) -> CmdResult<()> {
         let _: serde_json::Value = self.call("setSystemBars", json!({ "dark": dark }))?;
         Ok(())

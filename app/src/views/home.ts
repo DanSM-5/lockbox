@@ -32,7 +32,7 @@ export function renderHome(root: HTMLElement, ctx: Ctx): void {
         h("span", { class: "big-hint" }, t("home.unlock.hint")),
       ),
     ),
-    // There is no drag and drop on Android.
-    ...(ctx.info.platform === "android" ? [] : [h("p", { class: "drop-hint" }, t("home.drop"))]),
+    // Android has the Share menu instead of drag and drop.
+    h("p", { class: "drop-hint" }, t(ctx.info.platform === "android" ? "home.share" : "home.drop")),
   );
 }
