@@ -1,0 +1,22 @@
+<!-- Play feature graphic (1024×500), en. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2F6FD6"/><stop offset="1" stop-color="#1D4FA3"/></linearGradient>
+    <linearGradient id="folder" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD36B"/><stop offset="1" stop-color="#F5B53D"/></linearGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <g transform="translate(50 80) scale(0.664)">
+    <rect x="16" y="16" width="480" height="480" rx="104" fill="#FFFFFF" fill-opacity="0.12"/>
+    <path d="M92 156 a20 20 0 0 1 20-20 h96 l32 32 h160 a20 20 0 0 1 20 20 v196 a24 24 0 0 1-24 24 H116 a24 24 0 0 1-24-24 Z" fill="#E09A1F"/>
+    <rect x="92" y="196" width="328" height="212" rx="24" fill="url(#folder)"/>
+    <path d="M216 296 v-36 a40 40 0 0 1 80 0 v36" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round"/>
+    <rect x="190" y="290" width="132" height="104" rx="18" fill="#FFFFFF"/>
+    <circle cx="256" cy="333" r="14" fill="#1D4FA3"/>
+    <rect x="249" y="336" width="14" height="32" rx="7" fill="#1D4FA3"/>
+  </g>
+  <g font-family="Roboto, 'Noto Sans', 'DejaVu Sans', sans-serif" fill="#FFFFFF">
+    <text x="430" y="215" font-size="84" font-weight="700">Lockbox</text>
+    <text x="433" y="285" font-size="31" font-weight="500">Lock your family's files.</text>
+    <text x="433" y="333" font-size="27" fill-opacity="0.85">Private, offline, open source.</text>
+  </g>
+</svg>
