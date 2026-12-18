@@ -274,7 +274,14 @@ async fn pick_files(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
 
 #[tauri::command]
 async fn pick_folders(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
-    blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_folders()))).await
+    #[cfg(desktop)]
+    return blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_folders()))).await;
+    // Android has no folder picker in the dialog plugin; our own plugin replaces this (D-025).
+    #[cfg(mobile)]
+    {
+        let _ = (app, title);
+        Err(UiError::new("notSupported", "folder picking"))
+    }
 }
 
 #[tauri::command]
@@ -294,14 +301,20 @@ async fn pick_locked_file(app: AppHandle, title: String, locked_files: String, a
 
 #[tauri::command]
 async fn pick_folder(app: AppHandle, title: String, start: Option<String>) -> CmdResult<Option<String>> {
-    blocking(move || {
+    #[cfg(desktop)]
+    return blocking(move || {
         let mut d = app.dialog().file().set_title(title);
         if let Some(s) = start {
             d = d.set_directory(s);
         }
         Ok(one(d.blocking_pick_folder()))
     })
-    .await
+    .await;
+    #[cfg(mobile)]
+    {
+        let _ = (app, title, start);
+        Err(UiError::new("notSupported", "folder picking"))
+    }
 }
 
 #[tauri::command]
@@ -582,6 +595,7 @@ fn startup_files() -> Vec<String> {
     std::env::args().skip(1).filter(|a| !a.starts_with('-') && Path::new(a).exists()).collect()
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
