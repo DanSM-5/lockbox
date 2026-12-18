@@ -352,6 +352,29 @@ async fn scan_picture(app: AppHandle) -> CmdResult<PictureScan> {
     }
 }
 
+/// Android: the result of scanning with the camera.
+#[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct CameraScan {
+    text: Option<String>,
+    cancelled: bool,
+    /// The person didn't allow the camera.
+    denied: bool,
+    /// No camera could be opened.
+    no_camera: bool,
+}
+
+#[tauri::command]
+async fn scan_camera(app: AppHandle, hint: String, cancel: String) -> CmdResult<CameraScan> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().scan_camera(&hint, &cancel)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, hint, cancel);
+        Err(UiError::new("notSupported", "only Android scans with the camera"))
+    }
+}
+
 /// What a scanned QR code holds, so the UI can offer the next step.
 #[tauri::command]
 fn classify_scan(state: State<AppState>, text: String) -> qr::ScanView {
@@ -963,6 +986,7 @@ pub fn run() {
             pick_picture,
             decode_qr,
             scan_picture,
+            scan_camera,
             classify_scan,
             qr_screen,
             change_passphrase,

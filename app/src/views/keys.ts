@@ -246,7 +246,7 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
     h("p", { class: "muted" }, t("keys.import.intro")),
     h("label", { for: `import-text-${replace}` }, t("keys.import.secret")),
     text,
-    h("div", { class: "actions" }, fromFile, scanPictureButton(out)),
+    h("div", { class: "actions" }, fromFile, ...scanButtons(out)),
     p1.field,
     p2.field,
     out,
@@ -328,13 +328,31 @@ function contactsCard(ctx: Ctx): HTMLElement {
       h("summary", {}, t("keys.saved.add")),
       h("div", { class: "field" }, h("label", { for: "contact-label" }, t("keys.saved.name")), label),
       h("div", { class: "field" }, h("label", { for: "contact-key" }, t("keys.saved.publicKey")), key),
-      h("div", { class: "actions" }, scanPictureButton(out)),
+      h("div", { class: "actions" }, ...scanButtons(out)),
       h("div", { class: "choice" }, always, h("label", { for: "contact-always" }, t("keys.saved.always"))),
       h("div", { class: "actions" }, add),
     ),
     addForm),
     out,
   );
+}
+
+/** Scan with the camera (Android) and read from a picture; both send the key to the form that fits. */
+function scanButtons(out: HTMLElement): HTMLButtonElement[] {
+  return document.documentElement.dataset.platform === "android" ? [scanCameraButton(out), scanPictureButton(out)] : [scanPictureButton(out)];
+}
+
+function scanCameraButton(out: HTMLElement): HTMLButtonElement {
+  const b = h("button", { type: "button" }, t("scan.camera"));
+  b.addEventListener("click", () =>
+    busy(b, out, async () => {
+      const r = await api.scanCamera(t("scan.camera.hint"), t("common.cancel"));
+      if (r.denied) out.append(notice("error", t("scan.camera.denied")));
+      else if (r.noCamera) out.append(notice("error", t("scan.camera.none")));
+      else if (r.text !== null) await useScanned(r.text, out);
+    }),
+  );
+  return b;
 }
 
 /** Reads a QR code from a picture and sends it to the form that fits it. */

@@ -96,6 +96,11 @@ impl Bridge {
         Ok(())
     }
 
+    /// Scans with the camera; `hint` and `cancel` are the scan screen's texts.
+    pub fn scan_camera(&self, hint: &str, cancel: &str) -> CmdResult<crate::CameraScan> {
+        self.call("scanCamera", json!({ "hint": hint, "cancel": cancel }))
+    }
+
     /// (cancelled, text): text is None when the picture has no QR code.
     pub fn scan_picture(&self) -> CmdResult<(bool, Option<String>)> {
         #[derive(serde::Deserialize, Default)]

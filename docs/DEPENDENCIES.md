@@ -76,6 +76,7 @@ these from Google's Maven and Maven Central; versions are pinned in the Gradle f
 | `com.google.android.material:material` | 1.12.0 | Apache-2.0 | App theme (template) | In the APK |
 | `androidx.lifecycle:lifecycle-process` | 2.10.0 | Apache-2.0 | App lifecycle events (Tauri) | In the APK |
 | `androidx.biometric:biometric` | 1.1.0 | Apache-2.0 | Fingerprint, face or screen lock before revealing the private key (D-038); 1.4 needs compileSdk 36.1 | In the APK |
+| `androidx.camera:camera-camera2`, `camera-lifecycle`, `camera-view` | 1.5.3 | Apache-2.0 | Camera preview and frames for scanning QR codes (D-037); 1.6+ may need a newer compileSdk | In the APK |
 | `com.google.zxing:core` | 3.5.4 | Apache-2.0 | Reading QR codes from pictures and the camera (D-037); pure Java, no Google services | In the APK |
 | `junit:junit` | 4.13.2 | EPL-1.0 | JVM unit tests | Test only |
 

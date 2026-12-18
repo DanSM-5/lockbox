@@ -73,6 +73,12 @@ class ShareTextArgs {
 }
 
 @InvokeArg
+class ScanArgs {
+    var hint: String = ""
+    var cancel: String = "Cancel"
+}
+
+@InvokeArg
 class OwnerArgs {
     var title: String = "Lockbox"
     var reason: String = ""
@@ -186,6 +192,29 @@ class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             invoke.resolve()
         }
+    }
+
+    /** Scans a QR code with the camera: `{text}`, `{cancelled}`, or `{cancelled, denied}` without camera access. */
+    @Command
+    fun scanCamera(invoke: Invoke) {
+        val args = invoke.parseArgs(ScanArgs::class.java)
+        val intent = Intent(activity, ScanActivity::class.java)
+            .putExtra("hint", args.hint)
+            .putExtra("cancel", args.cancel)
+        startActivityForResult(invoke, intent, "scanCameraResult")
+    }
+
+    @ActivityCallback
+    fun scanCameraResult(invoke: Invoke, result: ActivityResult) {
+        val data = result.data
+        val text = data?.getStringExtra("text")
+        if (result.resultCode == Activity.RESULT_OK && text != null) return invoke.resolve(JSObject().put("text", text))
+        invoke.resolve(
+            JSObject()
+                .put("cancelled", true)
+                .put("denied", data?.getBooleanExtra("denied", false) ?: false)
+                .put("noCamera", data?.getBooleanExtra("noCamera", false) ?: false),
+        )
     }
 
     /** Lets the person pick a picture and reads a QR code in it: `{text}` (null if none) or `{cancelled}`. */

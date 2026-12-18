@@ -97,6 +97,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
     // QR codes from pictures and the camera (D-037).
     implementation("com.google.zxing:core:3.5.4")
+    implementation("androidx.camera:camera-camera2:1.5.3")
+    implementation("androidx.camera:camera-lifecycle:1.5.3")
+    implementation("androidx.camera:camera-view:1.5.3")
     // Fingerprint, face or screen lock before revealing the private key (D-038). 1.4 needs compileSdk 36.1.
     implementation("androidx.biometric:biometric:1.1.0")
     testImplementation("junit:junit:4.13.2")

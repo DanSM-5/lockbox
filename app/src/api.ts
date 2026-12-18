@@ -122,6 +122,9 @@ export const api = {
   /** Desktop: the text of a QR code in grayscale pixels, or null. */
   decodeQr: (width: number, height: number, pixels: Uint8Array) =>
     tauri().core.invoke<string | null>("decode_qr", pixels, { headers: { "x-width": String(width), "x-height": String(height) } }),
+  /** Android: scans a QR code with the camera. */
+  scanCamera: (hint: string, cancel: string) =>
+    call<{ text: string | null; cancelled: boolean; denied: boolean; noCamera: boolean }>("scan_camera", { hint, cancel }),
   /** Android: picks a picture and reads a QR code in it (text null if there's none). */
   scanPicture: () => call<{ cancelled: boolean; text: string | null }>("scan_picture"),
   readKeyFile: (title: string) => call<string | null>("read_key_file", { title }),
