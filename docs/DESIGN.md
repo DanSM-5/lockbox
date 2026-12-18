@@ -367,12 +367,11 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
   Tauri uses it for the installers because `tauri.conf.json` sets no version.
   `app/package.json` is private (never published), but is kept equal so nothing looks
   inconsistent.
-- `node scripts/version.mjs set X.Y.Z` bumps every field (including the Android versionCode,
-  D-033), refreshes `Cargo.lock` and writes the new `CHANGELOG.md` section from the
-  conventional commits since the last tag. `scripts/version.mjs check` (in `scripts/check.sh`
-  and CI) fails on any mismatch. A new major version needs `--allow-major` (D-022).
-  `node scripts/version.mjs android-bump` raises only the Android versionCode, for another Play
-  upload of the same version.
+- `node scripts/version.mjs set X.Y.Z` bumps every field, refreshes `Cargo.lock` and writes the
+  new `CHANGELOG.md` section from the conventional commits since the last tag.
+  `scripts/version.mjs check` (in `scripts/check.sh` and CI) fails on any mismatch. A new major
+  version needs `--allow-major` (D-022). The Android versionCode is a separate counter (D-033):
+  `--android-bump` on `set`, or `android-bump` alone, adds 1 for a Play upload.
 - **Release**: commit, tag `vX.Y.Z`, push, then run the *Release* workflow
   (`.github/workflows/release.yml`) on the tag with *publish* ticked. It tests, builds every
   platform and opens a **draft** release with the files, `SHA256SUMS.txt` and the changelog

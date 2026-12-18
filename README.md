@@ -78,8 +78,9 @@ The version lives in one place: `[workspace.package] version` in the root `Cargo
 ```sh
 node scripts/version.mjs               # current version
 node scripts/version.mjs set 1.1.0     # bump everywhere + new CHANGELOG.md section
+                                       # (add --android-bump for a Google Play release)
 node scripts/version.mjs check         # fail if any version field disagrees
-node scripts/version.mjs android-bump  # Android versionCode + 1, to re-upload to Play
+node scripts/version.mjs android-bump  # Android versionCode + 1 only (re-upload to Play)
 ```
 
 To release: review `CHANGELOG.md`, commit, tag (`git tag -a v1.1.0 -m "Lockbox 1.1.0"`),

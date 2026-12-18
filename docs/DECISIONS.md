@@ -38,7 +38,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-030 | 2026-12-17 | Android testing: owner's phone over adb; CI runs tests that need no emulator | Accepted |
 | D-031 | 2026-12-17 | Privacy policy and Play listing (English + Spanish) kept in the repo | Accepted |
 | D-032 | 2026-12-17 | Android auto backup includes the protected key and settings | Accepted |
-| D-033 | 2026-12-18 | The version script manages the Android versionCode, with a bump for Play re-uploads | Accepted |
+| D-033 | 2026-12-18 | Android versionCode is a counter, raised by 1 for each Play upload | Accepted |
 
 ---
 
@@ -333,11 +333,12 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 
 ## D-033 — Android versionCode
 
-- **Decision:** `scripts/version.mjs` manages every version field, including the Android
-  `versionCode` (kept in `tauri.android.conf.json`, read by Gradle). `set X.Y.Z` makes it
-  `major × 1,000,000 + minor × 1,000 + patch`, or one more than the current code if that is
-  higher, so it never goes down. `android-bump` adds 1 without changing the version, for
-  another Play upload of the same release. `check` fails if the code is below the version's.
-- **Why:** Play refuses an upload whose versionCode isn't higher than the last one, and a
-  rejected or replaced upload shouldn't force a new app version.
+- **Decision:** the Android `versionCode` is a counter unrelated to the version, kept in
+  `tauri.android.conf.json` (Gradle reads it) and managed by `scripts/version.mjs`. It starts
+  at 1 and goes up by 1 only for a store release: `set X.Y.Z --android-bump` with a new
+  version, or `android-bump` alone to upload the same version again. `set` without the flag
+  leaves it. `check` fails unless it's a whole number of 1 or more.
+- **Why:** Play only needs the code to be higher on each upload and never shows it; versions
+  that don't go to Play (desktop-only fixes) shouldn't use one up. This is how the owner
+  manages their other apps.
 - **Agreed by:** project owner, 2026-12-18.

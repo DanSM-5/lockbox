@@ -65,12 +65,11 @@ which platform it's on and hides desktop-only hints, such as "drag files here".
 ## 5. Versions and signing
 
 - `app/build.gradle.kts` takes `versionName` from the root `Cargo.toml` (D-016) and
-  `versionCode` from `tauri.android.conf.json`. `scripts/version.mjs` keeps the code in step
-  (D-033): `set X.Y.Z` makes it `major × 1,000,000 + minor × 1,000 + patch` (1.1.0 → 1001000)
-  and never lowers it.
-- **Uploading the same version again** (Play refused a build, or you replaced one before
-  release): `node scripts/version.mjs android-bump` adds 1 to the code only; commit it and
-  build again.
+  `versionCode` from `tauri.android.conf.json` (D-033): a counter that starts at 1 and must be
+  higher on every Play upload.
+- **Releasing to Play:** `node scripts/version.mjs set X.Y.Z --android-bump` sets the version
+  and adds 1 to the code. To upload the same version again, `node scripts/version.mjs
+  android-bump`. The first upload uses code 1, so no bump is needed before it.
 - Release builds are signed when `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set (CI sets them from the secrets).
 - **Upload key (D-024):** the owner creates it once and keeps it safe. If it's lost, Google can
