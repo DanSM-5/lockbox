@@ -11,7 +11,11 @@ export interface TauriEvent<T> {
 
 interface TauriGlobal {
   core: {
-    invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+    invoke<T>(
+      command: string,
+      args?: Record<string, unknown> | Uint8Array,
+      options?: { headers: Record<string, string> },
+    ): Promise<T>;
     Channel: new <T>() => TauriChannel<T>;
   };
   event: {

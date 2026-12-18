@@ -25,6 +25,7 @@ const KNOWN = new Set([
   "outputExists",
   "cancelled",
   "noKey",
+  "noQr",
   "busy",
   "invalidKey",
   "sshOwnKey",

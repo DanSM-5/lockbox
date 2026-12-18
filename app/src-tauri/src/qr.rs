@@ -43,6 +43,41 @@ pub fn for_transfer(sealed: &str) -> Result<QrView, UiError> {
     make(sealed, EcLevel::M)
 }
 
+/// Finds and reads a QR code in a grayscale picture (desktop; D-037). None if there isn't one.
+#[cfg(not(target_os = "android"))]
+pub fn decode_gray(width: usize, height: usize, pixels: &[u8]) -> Result<Option<String>, UiError> {
+    if width == 0 || height == 0 || pixels.len() != width * height {
+        return Err(UiError::new("generic", "the picture data doesn't match its size"));
+    }
+    let mut img = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| pixels[y * width + x]);
+    Ok(img.detect_grids().iter().find_map(|g| g.decode().ok()).map(|(_, text)| text))
+}
+
+/// What a scanned QR code holds, for the UI to offer the next step (D-034). Secret content
+/// isn't echoed back: the UI already has the text it scanned.
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum ScanView {
+    #[serde(rename_all = "camelCase")]
+    PublicKey { recipient: String, key_kind: &'static str, own: bool },
+    Transfer,
+    SecretKey,
+    Unknown,
+}
+
+pub fn classify(text: &str, own_key: Option<&str>) -> ScanView {
+    match share::classify(text) {
+        share::Scanned::PublicKey { recipient, kind } => ScanView::PublicKey {
+            own: own_key.is_some_and(|k| share::is_own_key(k, &recipient)),
+            key_kind: kind.name(),
+            recipient,
+        },
+        share::Scanned::Transfer(_) => ScanView::Transfer,
+        share::Scanned::SecretKey(_) => ScanView::SecretKey,
+        share::Scanned::Unknown => ScanView::Unknown,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,6 +122,32 @@ mod tests {
             share::Scanned::SecretKey(s) => assert_eq!(keys::recipient_of(&s).unwrap(), kp.recipient),
             other => panic!("{other:?}"),
         }
+    }
+
+    #[test]
+    fn pictures_are_decoded_and_classified() {
+        let kp = keys::generate(KeyKind::PostQuantum).unwrap();
+        let qr = for_recipient(&kp.recipient).unwrap();
+        // A picture with the QR off-centre on a grey background, 3 px per module.
+        let (w, h, px) = (qr.width * 3 + 200, qr.width * 3 + 120, 3);
+        let bits = qr.modules.as_bytes();
+        let mut pixels = vec![200u8; w * h];
+        for y in 0..qr.width * px + 24 {
+            for x in 0..qr.width * px + 24 {
+                let (mx, my) = ((x / px).wrapping_sub(4), (y / px).wrapping_sub(4));
+                let dark = mx < qr.width && my < qr.width && bits[my * qr.width + mx] == b'1';
+                pixels[(y + 40) * w + x + 100] = if dark { 10 } else { 250 };
+            }
+        }
+        let text = decode_gray(w, h, &pixels).unwrap().expect("a QR code");
+        assert_eq!(
+            classify(&text, None),
+            ScanView::PublicKey { recipient: kp.recipient.clone(), key_kind: "post-quantum", own: false }
+        );
+        assert!(matches!(classify(&text, Some(&kp.recipient)), ScanView::PublicKey { own: true, .. }));
+        assert_eq!(decode_gray(10, 10, &[255; 100]).unwrap(), None);
+        assert!(decode_gray(10, 10, &[0; 5]).is_err());
+        assert_eq!(classify("hello", None), ScanView::Unknown);
     }
 
     #[test]

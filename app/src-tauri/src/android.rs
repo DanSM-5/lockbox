@@ -96,6 +96,18 @@ impl Bridge {
         Ok(())
     }
 
+    /// (cancelled, text): text is None when the picture has no QR code.
+    pub fn scan_picture(&self) -> CmdResult<(bool, Option<String>)> {
+        #[derive(serde::Deserialize, Default)]
+        #[serde(default)]
+        struct Scan {
+            cancelled: bool,
+            text: Option<String>,
+        }
+        let r: Scan = self.call("scanPicture", json!({}))?;
+        Ok((r.cancelled, r.text))
+    }
+
     pub fn set_system_bars(&self, dark: bool) -> CmdResult<()> {
         let _: serde_json::Value = self.call("setSystemBars", json!({ "dark": dark }))?;
         Ok(())

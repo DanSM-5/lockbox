@@ -1,13 +1,20 @@
 import { api } from "../api.ts";
-import type { Contact } from "../api.ts";
+import type { Contact, ScanView } from "../api.ts";
 import { askPassphrase, busy, clear, confirmDialog, errorNotice, h, notice, passwordField } from "../dom.ts";
 import { t } from "../i18n/index.ts";
 import { checkNewPassphrase } from "../passphrase.ts";
 import { shareTextButton, showQr } from "../qr.ts";
+import { readQrFromPicture } from "../scan.ts";
 import { setBackupKey } from "./backup.ts";
 import type { Ctx } from "./context.ts";
 
+// Where a scanned key goes (D-034): the forms register themselves when they're drawn.
+let fillContactForm: ((recipient: string) => void) | null = null;
+let fillImportForm: ((text: string, transfer: boolean) => void) | null = null;
+
 export function renderKeys(root: HTMLElement, ctx: Ctx): void {
+  fillContactForm = null;
+  fillImportForm = null;
   root.append(h("h1", {}, t("keys.title")));
   root.append(ctx.info.hasKey ? myKeyCard(ctx) : createKeyCard(ctx));
   root.append(contactsCard(ctx));
@@ -130,6 +137,19 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
   const text = h("textarea", { rows: "4", id: `import-text-${replace}`, class: "key", spellcheck: "false", placeholder: "AGE-SECRET-KEY-PQ-1…" });
   const p1 = passwordField(t("keys.import.passphrase"), `imp-pass-${replace}`, "new-password");
   const p2 = passwordField(t("common.typeAgain"), `imp-pass2-${replace}`, "new-password");
+  let scannedTransfer = false;
+  text.addEventListener("input", () => {
+    scannedTransfer = false;
+  });
+  fillImportForm = (scanned, transfer) => {
+    text.value = scanned;
+    scannedTransfer = transfer;
+    text.closest("details")?.setAttribute("open", "");
+    const go = replace ? t("keys.replace") : t("keys.import.go");
+    out.replaceChildren(notice("ok", transfer ? t("scan.transfer", { go }) : t("scan.secret", { go })));
+    p1.input.focus();
+    p1.field.scrollIntoView({ block: "center" });
+  };
   const fromFile = h("button", { type: "button" }, t("keys.import.file"));
   fromFile.addEventListener("click", () =>
     busy(fromFile, out, async () => {
@@ -147,7 +167,9 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
       }
       let current: string | null = null;
       if (text.value.includes("BEGIN AGE ENCRYPTED FILE")) {
-        current = await askPassphrase(t("keys.import.protected"), t("keys.import.protectedPrompt"));
+        current = scannedTransfer
+          ? await askPassphrase(t("scan.code.title"), t("scan.code.prompt"), t("scan.code.title"))
+          : await askPassphrase(t("keys.import.protected"), t("keys.import.protectedPrompt"));
         if (!current) return;
       }
       if (
@@ -168,7 +190,7 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
     h("p", { class: "muted" }, t("keys.import.intro")),
     h("label", { for: `import-text-${replace}` }, t("keys.import.secret")),
     text,
-    h("div", { class: "actions" }, fromFile),
+    h("div", { class: "actions" }, fromFile, scanPictureButton(out)),
     p1.field,
     p2.field,
     out,
@@ -222,6 +244,14 @@ function contactsCard(ctx: Ctx): HTMLElement {
   const label = h("input", { type: "text", id: "contact-label", placeholder: t("keys.saved.namePlaceholder") });
   const key = h("textarea", { rows: "3", id: "contact-key", class: "key", spellcheck: "false", placeholder: "age1pq1…" });
   const always = h("input", { type: "checkbox", id: "contact-always", checked: true });
+  const addForm = h("details", { open: ctx.info.contacts.length === 0 });
+  fillContactForm = (recipient) => {
+    key.value = recipient;
+    addForm.open = true;
+    out.replaceChildren(notice("ok", t("scan.publicKey", { save: t("keys.saved.save") })));
+    label.focus();
+    label.scrollIntoView({ block: "center" });
+  };
   const add = h("button", { type: "button" }, t("keys.saved.save"));
   add.addEventListener("click", () =>
     busy(add, out, async () => {
@@ -238,17 +268,68 @@ function contactsCard(ctx: Ctx): HTMLElement {
     h("h2", {}, t("keys.saved.title")),
     h("p", { class: "muted" }, t("keys.saved.intro", { always: t("keys.saved.always") })),
     list,
-    h(
-      "details",
-      { open: ctx.info.contacts.length === 0 },
+    (addForm.append(
       h("summary", {}, t("keys.saved.add")),
       h("div", { class: "field" }, h("label", { for: "contact-label" }, t("keys.saved.name")), label),
       h("div", { class: "field" }, h("label", { for: "contact-key" }, t("keys.saved.publicKey")), key),
+      h("div", { class: "actions" }, scanPictureButton(out)),
       h("div", { class: "choice" }, always, h("label", { for: "contact-always" }, t("keys.saved.always"))),
       h("div", { class: "actions" }, add),
     ),
+    addForm),
     out,
   );
+}
+
+/** Reads a QR code from a picture and sends it to the form that fits it. */
+function scanPictureButton(out: HTMLElement): HTMLButtonElement {
+  const b = h("button", { type: "button" }, t("scan.picture"));
+  b.addEventListener("click", () =>
+    busy(b, out, async () => {
+      const r = await readQrFromPicture();
+      if (r.kind === "cancelled") return;
+      if (r.kind === "none") {
+        out.append(notice("error", t("scan.none")));
+        return;
+      }
+      await useScanned(r.text, out);
+    }),
+  );
+  return b;
+}
+
+/** Offers the next step for a scanned QR code (also used by the camera scanner). */
+export async function useScanned(text: string, out: HTMLElement): Promise<void> {
+  const view = await api.classifyScan(text);
+  const step = nextStep(view, { canImport: fillImportForm !== null, canSave: fillContactForm !== null });
+  switch (step) {
+    case "saveContact":
+      if (view.kind === "publicKey") fillContactForm?.(view.recipient);
+      return;
+    case "importTransfer":
+    case "importSecret":
+      fillImportForm?.(text, step === "importTransfer");
+      return;
+    default:
+      out.append(notice(step === "own" ? "info" : "error", t(`scan.${step}`)));
+  }
+}
+
+export type ScanStep = "saveContact" | "importTransfer" | "importSecret" | "own" | "unknown";
+
+/** What to do with a scanned QR code. */
+export function nextStep(view: ScanView, forms: { canImport: boolean; canSave: boolean }): ScanStep {
+  switch (view.kind) {
+    case "publicKey":
+      if (view.own) return "own";
+      return forms.canSave ? "saveContact" : "unknown";
+    case "transfer":
+      return forms.canImport ? "importTransfer" : "unknown";
+    case "secretKey":
+      return forms.canImport ? "importSecret" : "unknown";
+    default:
+      return "unknown";
+  }
 }
 
 /** A small QR-code icon for the saved-keys list. */

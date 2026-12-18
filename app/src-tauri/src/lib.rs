@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lockbox_core::keys::{self, KeyKind};
 use lockbox_core::{
-    self as core, Compression, DecryptKey, EncryptKey, Error, KeyRequirement, Observer, Progress,
-    SecretString,
+    self as core, Compression, DecryptKey, EncryptKey, Error, ExposeSecret, KeyRequirement, Observer,
+    Progress, SecretString,
 };
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
@@ -181,12 +181,26 @@ async fn import_key(
     new_passphrase: String,
     replace: bool,
 ) -> CmdResult<String> {
-    let current = current_passphrase.map(secret);
-    let id = keys::load_identity(text.trim(), current.as_ref())?;
+    let id = load_import(&text, current_passphrase.map(secret))?;
     if keys::recipient_kind(&keys::recipient_of(&id)?)? == KeyKind::Ssh {
         return Err(UiError::new("sshOwnKey", "SSH keys can't be used as your own key"));
     }
     Ok(state.store.save_identity(&id, &secret(new_passphrase), replace)?)
+}
+
+/// Loads a key being imported: plain, protected with a passphrase, or a key transfer (D-035),
+/// whose code may be typed in lowercase, with spaces, O for 0…
+fn load_import(text: &str, current: Option<SecretString>) -> CmdResult<SecretString> {
+    match keys::load_identity(text.trim(), current.as_ref()) {
+        Err(Error::WrongPassphrase) if current.is_some() => {
+            let typed = current.as_ref().map(|c| c.expose_secret().to_owned()).unwrap_or_default();
+            match core::share::normalize_code(&typed) {
+                Some(code) if code.expose_secret() != typed => Ok(keys::load_identity(text.trim(), Some(&code))?),
+                _ => Err(Error::WrongPassphrase.into()),
+            }
+        }
+        other => Ok(other?),
+    }
 }
 
 /// The QR code for a public key (yours or a saved one), D-034.
@@ -199,6 +213,94 @@ async fn recipient_qr(recipient: String) -> CmdResult<qr::QrView> {
 #[tauri::command]
 async fn secret_qr(text: String) -> CmdResult<qr::QrView> {
     qr::for_secret(&secret(text))
+}
+
+/// Pictures bigger than this aren't read (a phone photo is well under it).
+const PICTURE_MAX: u64 = 64 * 1024 * 1024;
+
+/// Desktop: lets the person pick a picture and returns its bytes for the WebView to decode
+/// (D-037). Empty if they closed the picker.
+#[tauri::command]
+async fn pick_picture(app: AppHandle, title: String, pictures: String) -> CmdResult<tauri::ipc::Response> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, title, pictures);
+        Err(UiError::new("notSupported", "Android reads pictures in its plugin"))
+    }
+    #[cfg(not(target_os = "android"))]
+    blocking(move || {
+        let picked = one(
+            app.dialog()
+                .file()
+                .set_title(title)
+                .add_filter(pictures, &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
+                .blocking_pick_file(),
+        );
+        let Some(path) = picked else { return Ok(tauri::ipc::Response::new(Vec::new())) };
+        let io = |e: std::io::Error| UiError::new("io", e.to_string());
+        if std::fs::metadata(&path).map_err(io)?.len() > PICTURE_MAX {
+            return Err(UiError::new("noQr", "the picture is too big"));
+        }
+        Ok(tauri::ipc::Response::new(std::fs::read(&path).map_err(io)?))
+    })
+    .await
+}
+
+/// Desktop: finds a QR code in grayscale pixels (raw body; size in the x-width and x-height
+/// headers) and returns its text, or None.
+#[tauri::command]
+async fn decode_qr(request: tauri::ipc::Request<'_>) -> CmdResult<Option<String>> {
+    let size = |name: &str| -> CmdResult<usize> {
+        request
+            .headers()
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok())
+            .ok_or_else(|| UiError::new("generic", format!("missing {name}")))
+    };
+    let (width, height) = (size("x-width")?, size("x-height")?);
+    let tauri::ipc::InvokeBody::Raw(pixels) = request.body() else {
+        return Err(UiError::new("generic", "expected the picture's pixels"));
+    };
+    #[cfg(not(target_os = "android"))]
+    {
+        let pixels = pixels.clone();
+        blocking(move || qr::decode_gray(width, height, &pixels)).await
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (width, height, pixels);
+        Err(UiError::new("notSupported", "Android reads pictures in its plugin"))
+    }
+}
+
+/// Android: lets the person pick a picture and reads a QR code in it (ZXing, D-037).
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PictureScan {
+    cancelled: bool,
+    text: Option<String>,
+}
+
+#[tauri::command]
+async fn scan_picture(app: AppHandle) -> CmdResult<PictureScan> {
+    #[cfg(target_os = "android")]
+    return blocking(move || {
+        let (cancelled, text) = app.state::<android::Bridge>().scan_picture()?;
+        Ok(PictureScan { cancelled, text })
+    })
+    .await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err(UiError::new("notSupported", "desktop decodes pictures in the WebView"))
+    }
+}
+
+/// What a scanned QR code holds, so the UI can offer the next step.
+#[tauri::command]
+fn classify_scan(state: State<AppState>, text: String) -> qr::ScanView {
+    qr::classify(&text, state.store.load().my_public_key.as_deref())
 }
 
 /// Key files are a few KB: anything much bigger isn't one.
@@ -801,6 +903,10 @@ pub fn run() {
             recipient_qr,
             secret_qr,
             share_text,
+            pick_picture,
+            decode_qr,
+            scan_picture,
+            classify_scan,
             qr_screen,
             change_passphrase,
             reveal_secret_key,
@@ -872,6 +978,21 @@ mod tests {
         assert!(JobGuard::start(&state).is_err());
         drop(g);
         assert!(JobGuard::start(&state).is_ok());
+    }
+
+    #[test]
+    fn imports_transfers_with_the_code_typed_loosely() {
+        let kp = keys::generate(KeyKind::PostQuantum).unwrap();
+        let code = core::share::new_transfer_code().unwrap();
+        let sealed = core::share::seal_transfer(&kp.identity, &code).unwrap();
+        let loose = code.expose_secret().to_lowercase().replace('-', " ");
+        let id = load_import(&sealed, Some(secret(loose))).unwrap();
+        assert_eq!(keys::recipient_of(&id).unwrap(), kp.recipient);
+        assert_eq!(load_import(&sealed, Some(secret("WRONG-CODE-0000".into()))).unwrap_err().code, "wrongPassphrase");
+        assert_eq!(load_import(&sealed, None).unwrap_err().code, "wrongPassphrase");
+        // A passphrase-protected key still opens with its passphrase as typed.
+        let protected = keys::protect_identity(&kp.identity, &secret("correct horse".into())).unwrap();
+        assert!(load_import(&protected, Some(secret("correct horse".into()))).is_ok());
     }
 
     #[test]

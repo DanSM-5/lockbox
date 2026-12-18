@@ -12,6 +12,13 @@ export interface Contact {
   fingerprint: string;
 }
 
+/** What a scanned QR code holds (D-034). */
+export type ScanView =
+  | { kind: "publicKey"; recipient: string; keyKind: string; own: boolean }
+  | { kind: "transfer" }
+  | { kind: "secretKey" }
+  | { kind: "unknown" };
+
 /** A QR code: `width` × `width` modules, row by row, "1" for dark (D-034). */
 export interface QrView {
   width: number;
@@ -104,6 +111,14 @@ export const api = {
   /** The text of a key file the person picks, or null if they closed the picker. */
   recipientQr: (recipient: string) => call<QrView>("recipient_qr", { recipient }),
   secretQr: (text: string) => call<QrView>("secret_qr", { text }),
+  classifyScan: (text: string) => call<ScanView>("classify_scan", { text }),
+  /** Desktop: the bytes of a picture the person picks (empty if they closed the picker). */
+  pickPicture: (title: string, pictures: string) => call<ArrayBuffer>("pick_picture", { title, pictures }),
+  /** Desktop: the text of a QR code in grayscale pixels, or null. */
+  decodeQr: (width: number, height: number, pixels: Uint8Array) =>
+    tauri().core.invoke<string | null>("decode_qr", pixels, { headers: { "x-width": String(width), "x-height": String(height) } }),
+  /** Android: picks a picture and reads a QR code in it (text null if there's none). */
+  scanPicture: () => call<{ cancelled: boolean; text: string | null }>("scan_picture"),
   readKeyFile: (title: string) => call<string | null>("read_key_file", { title }),
   changePassphrase: (old: string, newPassphrase: string) => call<void>("change_passphrase", { old, new: newPassphrase }),
   revealSecretKey: (passphrase: string) => call<string>("reveal_secret_key", { passphrase }),

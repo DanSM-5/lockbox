@@ -2,6 +2,7 @@ package io.github.dansm5.lockbox
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.print.PrintManager
@@ -172,6 +173,37 @@ class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
             else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             invoke.resolve()
         }
+    }
+
+    /** Lets the person pick a picture and reads a QR code in it: `{text}` (null if none) or `{cancelled}`. */
+    @Command
+    fun scanPicture(invoke: Invoke) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        startActivityForResult(invoke, intent, "scanPictureResult")
+    }
+
+    @ActivityCallback
+    fun scanPictureResult(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) return cancelled(invoke)
+        background(invoke) { JSObject().put("text", readQr(uri)) }
+    }
+
+    /** Decodes the picture at most ~2,000 px on its longer side (enough for any QR) and reads it. */
+    private fun readQr(uri: Uri): String? {
+        val resolver = activity.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2000) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+            ?: throw IOException("not a picture")
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val (w, h) = bitmap.width to bitmap.height
+        bitmap.recycle()
+        return QrDecode.fromPixels(w, h, pixels)
     }
 
     // ---------- system bars ----------
