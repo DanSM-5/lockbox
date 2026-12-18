@@ -6,6 +6,7 @@ deleted.
 
 - [Quick start](#quick-start)
 - [Your key](#your-key)
+- [Sharing keys with QR codes](#sharing-keys-with-qr-codes)
 - [Locking files](#locking-files)
 - [Unlocking a file](#unlocking-a-file)
 - [The family recovery key](#the-family-recovery-key)
@@ -44,7 +45,10 @@ the passphrase, the stored key is useless to anyone who finds it.
 
 On the **Keys** page you can:
 
-- **Copy** your public key to send it to someone.
+- **Show as QR code**, **Copy** (on a phone: **Share**) your public key to give it to
+  someone. See [Sharing keys with QR codes](#sharing-keys-with-qr-codes).
+- **Move my key to another device** — shows your key as a QR code for your own new phone or
+  computer.
 - **Make a backup** — shows a page with your secret key and recovery instructions. Print
   it. Anyone holding that paper can open your files, so store it like a passport.
 - **Save protected copy** — saves the passphrase-protected key file, e.g. to a USB stick.
@@ -53,6 +57,13 @@ On the **Keys** page you can:
 - **Replace my key** — import a key from a backup, e.g. on a new computer. Files locked only
   for the old key can't be opened with the new one, so make a backup first.
 
+Before showing your secret key, moving it, saving a protected copy or changing the
+passphrase, Lockbox first asks the device to confirm it's you: your fingerprint, face or
+screen lock on a phone, Windows Hello on Windows, Touch ID or your password on a Mac, and
+your account password on Linux (when installed from the `.deb` or `.rpm`). Then it asks for
+your passphrase as usual. If the device has none of these set up, only the passphrase is
+asked, and Lockbox tells you once that setting one up adds protection.
+
 Lockbox uses **post-quantum** keys: they are designed to stay safe even against future
 quantum computers, which matters for files kept for many years.
 
@@ -60,8 +71,47 @@ quantum computers, which matters for files kept for many years.
 
 Install Lockbox, open **Keys**, and under **I already have a key** paste the secret key from
 your backup page, or press **Choose a key file…** and pick a protected copy you saved (for
-example `lockbox-key.age` on a USB stick). Choose a passphrase for the new computer.
-Everything you locked before opens again.
+example `lockbox-key.age` on a USB stick). On a phone you can also scan the QR code on the
+backup page, or move the key from your other device with a QR code (see
+[Moving your key to your new device](#moving-your-key-to-your-new-device)). Choose a
+passphrase for the new device. Everything you locked before opens again.
+
+## Sharing keys with QR codes
+
+Keys are long, so Lockbox can show them as QR codes for another device to read.
+
+### Giving someone your public key
+
+On **Keys**, press **Show as QR code**. On their phone, the other person opens Lockbox, goes
+to **Keys → Saved keys → Add a key** and presses **Scan a QR code**. Lockbox fills in the
+key; they give it a name and press **Save key**. The public key is safe to share, so you can also send it with
+**Share** (phone) or **Copy** (computer).
+
+Each saved key has a QR button too, so you can pass on someone else's key, like the family
+recovery key, the same way.
+
+### Moving your key to your new device
+
+1. On the device that has your key, open **Keys → Move my key to another device**. Confirm
+   it's you, type your passphrase, and Lockbox shows a QR code with a **transfer code**
+   under it, like `K7QM-2XRA-9PTF`.
+2. On the new device, open **Keys → I already have a key** and press **Scan a QR code** (or
+   **Read a QR code from a picture**).
+3. Choose a passphrase for the new device and press **Import key**. When asked, type the
+   transfer code. Capital letters, spaces and dashes don't matter.
+
+The QR code closes by itself after 2 minutes, and phones don't allow screenshots of it. Only
+scan it with your own device: with the QR code and the transfer code, anyone could open your
+files. A new code is made every time.
+
+### Reading a QR code from a picture
+
+If you have a photo or screenshot of a QR code, press **Read a QR code from a picture** and
+choose it. This works on computers too, which have no camera scanning. Lockbox recognises
+what the code holds: someone's public key goes to **Saved keys**, a key for you goes to
+**I already have a key**, and anything else is reported as not a Lockbox key.
+
+The camera is used only while you scan, only on your device, and nothing is saved or sent.
 
 ## Locking files
 

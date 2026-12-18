@@ -6,6 +6,7 @@ originales nunca se modifican ni se borran.
 
 - [Inicio rápido](#inicio-rápido)
 - [Tu clave](#tu-clave)
+- [Compartir claves con códigos QR](#compartir-claves-con-códigos-qr)
 - [Bloquear archivos](#bloquear-archivos)
 - [Desbloquear un archivo](#desbloquear-un-archivo)
 - [La clave de recuperación familiar](#la-clave-de-recuperación-familiar)
@@ -46,7 +47,10 @@ Sin la frase, la clave guardada no le sirve a nadie que la encuentre.
 
 En la página **Claves** puedes:
 
-- **Copiar** tu clave pública para enviársela a alguien.
+- **Mostrar como código QR**, **Copiar** (en un teléfono: **Compartir**) tu clave pública
+  para dársela a alguien. Consulta [Compartir claves con códigos QR](#compartir-claves-con-códigos-qr).
+- **Pasar mi clave a otro dispositivo**: muestra tu clave como código QR para tu propio
+  teléfono o computadora nuevos.
 - **Hacer un respaldo**: muestra una página con tu clave secreta e instrucciones de
   recuperación. Imprímela. Cualquiera que tenga ese papel puede abrir tus archivos, así que
   guárdalo como si fuera un pasaporte.
@@ -57,6 +61,14 @@ En la página **Claves** puedes:
   nueva. Los archivos bloqueados solo para la clave anterior no se pueden abrir con la nueva,
   así que primero haz un respaldo.
 
+Antes de mostrar tu clave secreta, pasarla a otro dispositivo, guardar una copia protegida o
+cambiar la frase de contraseña, Lockbox primero le pide al dispositivo que confirme que eres
+tú: tu huella, tu rostro o el bloqueo de pantalla en un teléfono, Windows Hello en Windows,
+Touch ID o tu contraseña en una Mac, y la contraseña de tu cuenta en Linux (si lo instalaste
+desde el `.deb` o el `.rpm`). Después te pide tu frase de contraseña como siempre. Si el
+dispositivo no tiene nada de esto configurado, solo se pide la frase, y Lockbox te avisa una
+vez de que configurar uno añade protección.
+
 Lockbox usa claves **poscuánticas**: están diseñadas para seguir siendo seguras incluso frente
 a las computadoras cuánticas del futuro, lo cual importa para archivos que se guardan muchos
 años.
@@ -65,8 +77,53 @@ años.
 
 Instala Lockbox, abre **Claves** y, en **Ya tengo una clave**, pega la clave secreta de tu
 página de respaldo, o toca **Elegir un archivo de clave…** y elige una copia protegida que
-hayas guardado (por ejemplo `lockbox-key.age` en una memoria USB). Elige una frase de
-contraseña para la computadora nueva. Todo lo que bloqueaste antes se vuelve a abrir.
+hayas guardado (por ejemplo `lockbox-key.age` en una memoria USB). En un teléfono también
+puedes escanear el código QR de la página de respaldo, o pasar la clave desde tu otro
+dispositivo con un código QR (consulta
+[Pasar tu clave a tu dispositivo nuevo](#pasar-tu-clave-a-tu-dispositivo-nuevo)). Elige una
+frase de contraseña para el dispositivo nuevo. Todo lo que bloqueaste antes se vuelve a abrir.
+
+## Compartir claves con códigos QR
+
+Las claves son largas, así que Lockbox puede mostrarlas como códigos QR para que otro
+dispositivo las lea.
+
+### Darle a alguien tu clave pública
+
+En **Claves**, toca **Mostrar como código QR**. En su teléfono, la otra persona abre
+Lockbox, va a **Claves → Claves guardadas → Agregar una clave** y toca **Escanear un código
+QR**. Lockbox completa la clave; esa persona le pone un nombre y toca **Guardar clave**. La clave pública
+se puede compartir sin problema, así que también puedes enviarla con **Compartir** (teléfono)
+o **Copiar** (computadora).
+
+Cada clave guardada también tiene un botón QR, así puedes pasar la clave de otra persona, como
+la clave de recuperación familiar, de la misma manera.
+
+### Pasar tu clave a tu dispositivo nuevo
+
+1. En el dispositivo que tiene tu clave, abre **Claves → Pasar mi clave a otro dispositivo**.
+   Confirma que eres tú, escribe tu frase de contraseña y Lockbox muestra un código QR con un
+   **código de transferencia** debajo, como `K7QM-2XRA-9PTF`.
+2. En el dispositivo nuevo, abre **Claves → Ya tengo una clave** y toca **Escanear un código
+   QR** (o **Leer un código QR de una imagen**).
+3. Elige una frase de contraseña para el dispositivo nuevo y toca **Importar clave**. Cuando
+   se te pida, escribe el código de transferencia. Las mayúsculas, los espacios y los guiones
+   no importan.
+
+El código QR se cierra solo después de 2 minutos, y los teléfonos no permiten hacerle capturas
+de pantalla. Escanéalo solo con tu propio dispositivo: con el código QR y el código de
+transferencia, cualquiera podría abrir tus archivos. Cada vez se crea un código nuevo.
+
+### Leer un código QR de una imagen
+
+Si tienes una foto o una captura de pantalla de un código QR, toca **Leer un código QR de una
+imagen** y elígela. Esto también funciona en computadoras, que no escanean con la cámara.
+Lockbox reconoce lo que contiene el código: la clave pública de otra persona va a **Claves
+guardadas**, una clave para ti va a **Ya tengo una clave**, y cualquier otra cosa se indica
+como que no es una clave de Lockbox.
+
+La cámara solo se usa mientras escaneas, solo en tu dispositivo, y no se guarda ni se envía
+nada.
 
 ## Bloquear archivos
 

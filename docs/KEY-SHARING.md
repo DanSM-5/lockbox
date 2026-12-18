@@ -1,6 +1,6 @@
 # Sharing keys by QR code: plan
 
-Status: steps 1–6 done (core rules; showing QR codes; reading them from pictures; private key transfer; OS authentication; camera scanner), waiting for testing on the phone; step 7 next. Windows Hello, Touch ID and polkit still need trying on those systems. Step 8 is the Play material deferred from the Android plan.
+Status: steps 1–6 done (core rules; showing QR codes; reading them from pictures; private key transfer; OS authentication; camera scanner), waiting for testing on the phone; step 7 done (manual); step 8 next. Windows Hello, Touch ID and polkit still need trying on those systems. Step 8 is the Play material deferred from the Android plan.
 
 ## 1. Goal
 
