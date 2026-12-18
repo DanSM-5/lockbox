@@ -111,8 +111,17 @@ adb shell am start -n io.github.dansm5.lockbox/.MainActivity
 npx tauri android build --apk --aab --target aarch64 armv7 x86_64
 ```
 
-Release builds are signed in CI with the upload key ([ANDROID.md §5](ANDROID.md#5-versions-and-signing));
-a local release build without the key is unsigned and won't install.
+Release builds are signed in CI with the upload key ([ANDROID.md §5](ANDROID.md#5-versions-and-signing)).
+To sign a local release build, set these before building (a release build without them is
+unsigned and won't install):
+
+```sh
+export ANDROID_KEYSTORE_FILE=/path/to/lockbox-upload.jks
+export ANDROID_KEYSTORE_PASSWORD=… ANDROID_KEY_ALIAS=upload ANDROID_KEY_PASSWORD=…
+```
+
+A release build can't be installed over a debug build (they're signed with different keys):
+uninstall the debug app first, which deletes its key and settings.
 
 To connect a phone with `adb` (USB or Wi-Fi), see [ANDROID.md §11](ANDROID.md#11-setting-up-the-phone-for-testing).
 

@@ -357,6 +357,7 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 | Windows | **MSI** (primary, WiX) + MSIX (optional) | See D-007. MSI: per-user (no admin) and per-machine variants, deployable via GPO/Intune, app-local MSVC runtime, `.age` association, Start-menu shortcut. Both code-signed. |
 | Linux | AppImage, .deb, .rpm (D-014) | AppImage bundles WebKitGTK and runs on any distro; .deb/.rpm use the system WebKitGTK. Flatpak would need a separate manifest. |
 | macOS | `.dmg` (optional) | Tauri builds it; needs notarization if distributed. |
+| Android | `.aab` (Google Play) + `.apk` | See [ANDROID.md](ANDROID.md). Signed with the Play upload key; Google re-signs Play installs. |
 
 ### 10.1 Versions and releases (D-016 to D-019)
 

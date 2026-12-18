@@ -218,6 +218,8 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   archives with the `lockbox` CLI and the C library (`lockbox_ffi` + `lockbox.h`) for each OS.
 - **Not yet:** code signing. Windows shows a SmartScreen warning; macOS needs right-click → Open.
 - **Agreed by:** project owner, 2026-12-17.
+- **Amended 2026-12-18:** Android added: a signed `.aab` (for Play) and universal `.apk`
+  (D-023, D-027).
 
 ## D-020 — Internationalisation
 

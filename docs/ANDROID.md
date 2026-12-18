@@ -1,6 +1,6 @@
 # Android client: plan
 
-Status: steps 1–5 done (toolchain, Android project, file bridge, phone UI, Share and printing); step 6 next.
+Status: steps 1–6 done (toolchain, Android project, file bridge, phone UI, Share and printing, release workflow); step 7 next.
 
 ## 1. Goal
 
@@ -64,8 +64,11 @@ which platform it's on and hides desktop-only hints, such as "drag files here".
 
 ## 5. Versions and signing
 
-- `versionName` comes from the Cargo version. Tauri derives `versionCode` as
-  `major × 1,000,000 + minor × 1,000 + patch`, so it always increases (1.1.0 → 1001000).
+- `app/build.gradle.kts` reads the version from the root `Cargo.toml` (D-016): `versionName` is
+  the version, `versionCode` is `major × 1,000,000 + minor × 1,000 + patch`, so it always
+  increases (1.1.0 → 1001000). Tauri would only set them if `tauri.conf.json` had a version.
+- Release builds are signed when `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
+  `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set (CI sets them from the secrets).
 - **Upload key (D-024):** the owner creates it once and keeps it safe. If it's lost, Google can
   reset it, but that needs a support request.
   ```sh
@@ -86,13 +89,15 @@ A new `android` job in `.github/workflows/release.yml`:
 2. Writes the keystore from the secrets. If the secrets are missing, it builds unsigned and says
    so in the summary, so forks and branches still build.
 3. `tauri android build --aab --apk`: a signed `.aab` for Play and a signed universal `.apk` for
-   GitHub releases (D-027).
+   GitHub releases (D-027), named `Lockbox_<version>_android.aab/.apk`, then the Kotlin unit
+   tests (`gradlew :app:testUniversalDebugUnitTest`; they need the Gradle files the build
+   generates).
 4. Uploads both. On a published tag they're attached to the draft release with the other files
    and included in `SHA256SUMS.txt`.
 
-The `test` job gains, without any emulator (D-030): `cargo check` of the core and app for an
-Android target, and JVM unit tests for the Kotlin plugin's pure logic (`gradlew test`): name
-clashes, unique folder names and path joining.
+No emulator is used (D-030): the Android build itself is the compile check for the Android
+targets, the Kotlin tests run on the JVM, and the backend's platform-neutral rules (such as the
+temporary-folder checks in `temp.rs`) run in the normal `test` job.
 
 ## 7. Play Console material (D-031)
 

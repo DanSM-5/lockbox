@@ -83,8 +83,8 @@ node scripts/version.mjs check        # fail if any version field disagrees
 
 To release: review `CHANGELOG.md`, commit, tag (`git tag -a v0.2.0 -m "Lockbox 0.2.0"`),
 push, then run **Actions → Release** on the tag with *publish* ticked. That creates a draft
-GitHub release with the Windows MSI, the Linux AppImage/.deb/.rpm, the macOS dmg and the
-CLI + C library archives. The workflow can also build any branch or commit without publishing.
+GitHub release with the Windows MSI, the Linux AppImage/.deb/.rpm, the macOS dmg, the Android
+APK and AAB (signed with the Play upload key) and the CLI + C library archives. The workflow can also build any branch or commit without publishing.
 Details: [DESIGN §10.1](docs/DESIGN.md#101-versions-and-releases-d-016-to-d-019).
 
 ## License
