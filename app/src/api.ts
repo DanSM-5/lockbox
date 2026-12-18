@@ -12,6 +12,12 @@ export interface Contact {
   fingerprint: string;
 }
 
+/** A QR code: `width` × `width` modules, row by row, "1" for dark (D-034). */
+export interface QrView {
+  width: number;
+  modules: string;
+}
+
 export interface AppInfo {
   version: string;
   /** Android gets its own file flow (D-025) and layout (D-028). */
@@ -96,6 +102,8 @@ export const api = {
   importKey: (text: string, currentPassphrase: string | null, newPassphrase: string, replace: boolean) =>
     call<string>("import_key", { text, currentPassphrase, newPassphrase, replace }),
   /** The text of a key file the person picks, or null if they closed the picker. */
+  recipientQr: (recipient: string) => call<QrView>("recipient_qr", { recipient }),
+  secretQr: (text: string) => call<QrView>("secret_qr", { text }),
   readKeyFile: (title: string) => call<string | null>("read_key_file", { title }),
   changePassphrase: (old: string, newPassphrase: string) => call<void>("change_passphrase", { old, new: newPassphrase }),
   revealSecretKey: (passphrase: string) => call<string>("reveal_secret_key", { passphrase }),
@@ -121,6 +129,9 @@ export const api = {
   discardTemp: (paths: string[]) => call<void>("discard_temp", { paths }),
   setSystemBars: (dark: boolean) => call<void>("set_system_bars", { dark }),
   printPage: (title: string) => call<void>("print_page", { title }),
+  shareText: (text: string, title: string) => call<void>("share_text", { text, title }),
+  /** Screen on at full brightness while a QR code shows; `secure` blocks screenshots. */
+  qrScreen: (on: boolean, secure: boolean) => call<void>("qr_screen", { on, secure }),
 
   describe: (paths: string[]) => call<Item[]>("describe", { paths }),
   suggestOutput: (inputs: string[], compression: Compression) =>

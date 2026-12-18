@@ -86,6 +86,16 @@ impl Bridge {
         Ok(())
     }
 
+    pub fn share_text(&self, text: &str, title: &str) -> CmdResult<()> {
+        let _: serde_json::Value = self.call("shareText", json!({ "text": text, "title": title }))?;
+        Ok(())
+    }
+
+    pub fn qr_screen(&self, on: bool, secure: bool) -> CmdResult<()> {
+        let _: serde_json::Value = self.call("qrScreen", json!({ "on": on, "secure": secure }))?;
+        Ok(())
+    }
+
     pub fn set_system_bars(&self, dark: bool) -> CmdResult<()> {
         let _: serde_json::Value = self.call("setSystemBars", json!({ "dark": dark }))?;
         Ok(())

@@ -157,6 +157,21 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
   padding: 18px; white-space: pre-wrap; word-break: break-all; font-size: 0.85rem;
 }
 
+/* QR codes (D-034): always dark on white, as big as the screen allows. */
+svg.qr { display: block; width: 100%; height: auto; }
+.qr-box { background: #fff; border-radius: 8px; padding: 6px; margin: 12px auto; width: min(100%, 70vh); }
+dialog.qr-view { width: min(640px, 96vw); max-height: 96vh; }
+dialog.qr-view textarea { width: 100%; }
+:root[data-platform="android"] dialog.qr-view {
+  width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
+}
+:root[data-platform="android"] .qr-box { width: 100%; padding: 2px; }
+.backup-qr { margin: 16px 0; display: flex; gap: 16px; align-items: center; }
+.backup-qr svg.qr { width: 160px; flex: none; }
+.backup-qr figcaption { font-size: 0.9rem; }
+.icon-svg { width: 18px; height: 18px; vertical-align: middle; }
+
 .manual { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 26px 20px; }
 .manual h1 { margin-top: 0.6em; }
 .manual h2 { margin-top: 1.4em; }
@@ -219,5 +234,6 @@ nav .nav-icon { display: none; }
   .no-print, .topbar { display: none !important; }
   body, main { background: #fff; color: #000; max-width: none; padding: 0; }
   .backup-sheet { border: 1px solid #000; font-size: 11pt; }
+  .backup-qr svg.qr { width: 45mm; }
   :root[data-platform] main { padding: 0 !important; }
 }

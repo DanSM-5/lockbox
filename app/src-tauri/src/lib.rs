@@ -4,6 +4,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod store;
+mod qr;
 mod temp;
 
 use std::path::{Path, PathBuf};
@@ -186,6 +187,18 @@ async fn import_key(
         return Err(UiError::new("sshOwnKey", "SSH keys can't be used as your own key"));
     }
     Ok(state.store.save_identity(&id, &secret(new_passphrase), replace)?)
+}
+
+/// The QR code for a public key (yours or a saved one), D-034.
+#[tauri::command]
+async fn recipient_qr(recipient: String) -> CmdResult<qr::QrView> {
+    qr::for_recipient(&recipient)
+}
+
+/// The QR code for the secret key on the backup sheet, from the text reveal_secret_key gave.
+#[tauri::command]
+async fn secret_qr(text: String) -> CmdResult<qr::QrView> {
+    qr::for_secret(&secret(text))
 }
 
 /// Key files are a few KB: anything much bigger isn't one.
@@ -431,6 +444,30 @@ async fn set_system_bars(app: AppHandle, dark: bool) -> CmdResult<()> {
     #[cfg(not(target_os = "android"))]
     {
         let _ = (app, dark);
+        Ok(())
+    }
+}
+
+/// Android: opens the share sheet with text (a public key).
+#[tauri::command]
+async fn share_text(app: AppHandle, text: String, title: String) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().share_text(&text, &title)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, text, title);
+        Err(UiError::new("notSupported", "desktop copies to the clipboard"))
+    }
+}
+
+/// Android: screen on at full brightness while a QR code shows; `secure` blocks screenshots.
+#[tauri::command]
+async fn qr_screen(app: AppHandle, on: bool, secure: bool) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().qr_screen(on, secure)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, on, secure);
         Ok(())
     }
 }
@@ -761,6 +798,10 @@ pub fn run() {
             create_key,
             import_key,
             read_key_file,
+            recipient_qr,
+            secret_qr,
+            share_text,
+            qr_screen,
             change_passphrase,
             reveal_secret_key,
             export_protected_key,

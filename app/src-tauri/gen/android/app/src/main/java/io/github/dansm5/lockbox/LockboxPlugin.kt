@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.print.PrintManager
+import android.view.WindowManager
 import android.webkit.WebView
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -55,6 +56,18 @@ class BarsArgs {
 @InvokeArg
 class PrintArgs {
     var title: String = "Lockbox"
+}
+
+@InvokeArg
+class ShareTextArgs {
+    var text: String = ""
+    var title: String = "Lockbox"
+}
+
+@InvokeArg
+class QrScreenArgs {
+    var on: Boolean = false
+    var secure: Boolean = false
 }
 
 private class NoSpace : IOException("not enough free space")
@@ -126,6 +139,37 @@ class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
             val view = webView ?: return@runOnUiThread invoke.reject("no webview", "io")
             val printer = activity.getSystemService(Activity.PRINT_SERVICE) as PrintManager
             printer.print(args.title, view.createPrintDocumentAdapter(args.title), null)
+            invoke.resolve()
+        }
+    }
+
+    // ---------- QR codes (D-034) ----------
+
+    /** Opens the share sheet with text (a public key, for WhatsApp, email…). */
+    @Command
+    fun shareText(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareTextArgs::class.java)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, args.text)
+        activity.startActivity(Intent.createChooser(send, args.title))
+        invoke.resolve()
+    }
+
+    /**
+     * While a QR code shows: keep the screen on at full brightness so another camera reads it,
+     * and with `secure` (a private key, D-035) block screenshots and screen recording.
+     */
+    @Command
+    fun qrScreen(invoke: Invoke) {
+        val args = invoke.parseArgs(QrScreenArgs::class.java)
+        activity.runOnUiThread {
+            val window = activity.window
+            val attrs = window.attributes
+            attrs.screenBrightness = if (args.on) 1f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = attrs
+            if (args.on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            if (args.on && args.secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             invoke.resolve()
         }
     }

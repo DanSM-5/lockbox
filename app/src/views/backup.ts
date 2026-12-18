@@ -1,6 +1,7 @@
 import { api } from "../api.ts";
-import { busy, h } from "../dom.ts";
+import { busy, errorNotice, h } from "../dom.ts";
 import { t } from "../i18n/index.ts";
+import { qrSvg } from "../qr.ts";
 import type { Ctx } from "./context.ts";
 
 let secretKey = "";
@@ -60,10 +61,17 @@ export function renderBackup(root: HTMLElement, ctx: Ctx): void {
     if (ctx.info.platform === "android") void busy(printButton, out, () => api.printPage(t("backup.title")));
     else window.print();
   });
+  // The secret key as a QR code too (D-034): a phone restores it by scanning the paper.
+  const qrFigure = h("figure", { class: "backup-qr" });
+  api.secretQr(secretKey).then(
+    (qr) => qrFigure.append(qrSvg(qr, t("backup.qr.label")), h("figcaption", {}, t("backup.qr"))),
+    (e) => out.append(errorNotice(e)),
+  );
   root.append(
     h("h1", {}, t("backup.title")),
     h("p", { class: "no-print" }, `${t("backup.intro")} `, h("strong", {}, t("backup.warning")), ` ${t("backup.recover")}`),
     h("pre", { class: "backup-sheet" }, backupSheet(secretKey)),
+    qrFigure,
     h(
       "div",
       { class: "actions no-print" },

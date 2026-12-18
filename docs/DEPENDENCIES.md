@@ -22,6 +22,8 @@ runtime npm dependency.
 | `tauri-plugin-dialog` | app | normal | 2.9 | Apache-2.0 OR MIT | Native open/save/folder dialogs (xdg-desktop-portal / GTK on Linux, Win32 on Windows) | Compiled in |
 | `serde` | app | normal | 1 | MIT OR Apache-2.0 | Command arguments/results and settings (already required by Tauri) | Compiled in |
 | `serde_json` | app | normal | 1 | MIT OR Apache-2.0 | `settings.json` (already required by Tauri) | Compiled in |
+| `qrcode` | app | normal | 0.15 | MIT OR Apache-2.0 | Making QR codes for sharing keys (D-034); `std` only, no image or SVG features, so no dependencies | Pure Rust, compiled in |
+| `rqrr` | app (dev) | dev | 0.11 | (MIT OR Apache-2.0) AND ISC | Tests read the QR codes back; no default features (no image crate) | Tests only |
 | `tauri-build` | app | build | 2.8 | Apache-2.0 OR MIT | Build script: embeds config, icons and the UI | Build time only |
 
 `lockbox-cli` and `lockbox-ffi` depend only on `lockbox-core` (argument parsing, JSON output and

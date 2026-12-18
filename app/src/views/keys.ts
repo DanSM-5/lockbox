@@ -3,6 +3,7 @@ import type { Contact } from "../api.ts";
 import { askPassphrase, busy, clear, confirmDialog, errorNotice, h, notice, passwordField } from "../dom.ts";
 import { t } from "../i18n/index.ts";
 import { checkNewPassphrase } from "../passphrase.ts";
+import { shareTextButton, showQr } from "../qr.ts";
 import { setBackupKey } from "./backup.ts";
 import type { Ctx } from "./context.ts";
 
@@ -50,17 +51,13 @@ function myKeyCard(ctx: Ctx): HTMLElement {
   const keyBox = h("textarea", { readonly: true, rows: "3", class: "key", "aria-label": t("keys.mine.label") });
   keyBox.value = key;
 
-  const copy = h("button", { type: "button" }, t("keys.copy"));
-  copy.addEventListener("click", () =>
-    busy(copy, out, async () => {
-      try {
-        await navigator.clipboard.writeText(key);
-      } catch {
-        keyBox.select();
-        document.execCommand("copy");
-      }
-      out.append(notice("ok", t("keys.copied")));
-    }),
+  const copy = shareTextButton(key, (copied) => {
+    if (copied) out.replaceChildren(notice("ok", t("keys.copied")));
+  });
+
+  const qr = h("button", { type: "button" }, t("keys.qr"));
+  qr.addEventListener("click", () =>
+    busy(qr, out, () => showKeyQr(t("keys.qr.mine.title"), t("keys.qr.mine.subtitle"), key)),
   );
 
   const backup = h("button", { type: "button" }, t("keys.backup"));
@@ -106,10 +103,25 @@ function myKeyCard(ctx: Ctx): HTMLElement {
     h("h2", {}, t("keys.mine.title")),
     h("p", { class: "muted" }, t("keys.mine.intro")),
     keyBox,
-    h("div", { class: "row" }, copy, backup, exportBtn, change),
+    h("div", { class: "row" }, qr, copy, backup, exportBtn, change),
     out,
     h("details", {}, h("summary", {}, t("keys.replace")), importCard(ctx, true)),
   );
+}
+
+/** Shows a public key as a QR code, with the key as text and Share/Copy (D-034). */
+async function showKeyQr(title: string, subtitle: string, key: string): Promise<void> {
+  const view = await api.recipientQr(key);
+  const note = h("div", { class: "messages" });
+  const text = h("textarea", { readonly: true, rows: "3", class: "key", "aria-label": t("keys.qr.text") });
+  text.value = key;
+  showQr({
+    title,
+    subtitle,
+    qr: view,
+    body: [h("details", {}, h("summary", {}, t("keys.qr.text")), text), note],
+    actions: [shareTextButton(key, (copied) => copied && note.replaceChildren(notice("ok", t("keys.copied.short"))))],
+  });
 }
 
 /** Imports a key from a backup (plain key text, or a protected key file's contents). */
@@ -179,6 +191,10 @@ function contactsCard(ctx: Ctx): HTMLElement {
           await ctx.refresh();
         }, (e) => out.replaceChildren(errorNotice(e))),
       );
+      const qr = h("button", { type: "button", class: "icon", "aria-label": t("keys.saved.qr", { name: c.label }), title: t("keys.saved.qr", { name: c.label }) }, QR_ICON());
+      qr.addEventListener("click", () =>
+        showKeyQr(c.label, t("keys.qr.saved.subtitle"), c.key).catch((e) => out.replaceChildren(errorNotice(e))),
+      );
       const remove = h("button", { type: "button", class: "icon", "aria-label": t("common.removeNamed", { name: c.label }) }, "✕");
       remove.addEventListener("click", async () => {
         if (!(await confirmDialog(t("keys.saved.removeTitle"), t("keys.saved.removeConfirm", { name: c.label }), t("common.remove")))) return;
@@ -195,6 +211,7 @@ function contactsCard(ctx: Ctx): HTMLElement {
           {},
           h("div", { class: "grow" }, h("strong", {}, c.label), " ", h("span", { class: "badge" }, t(`keys.kind.${c.kind}`)), h("br", {}), h("code", { class: "muted" }, c.fingerprint)),
           h("div", { class: "choice" }, always, h("label", { for: id }, t("keys.saved.always"))),
+          ...(c.kind === "invalid" ? [] : [qr]),
           remove,
         ),
       );
@@ -232,4 +249,18 @@ function contactsCard(ctx: Ctx): HTMLElement {
     ),
     out,
   );
+}
+
+/** A small QR-code icon for the saved-keys list. */
+function QR_ICON(): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon-svg");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3zM16 16h2v2h-2z");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute("fill-rule", "evenodd");
+  svg.append(path);
+  return svg;
 }
