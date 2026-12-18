@@ -29,13 +29,18 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
-            <!-- "Open with" for locked files: file managers report .age as octet-stream. -->
+            <!-- "Open with" for locked files. There's no registered type for .age, so file managers
+                 use different names (Xiaomi File Manager: application/vnd.age) or a generic one. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />
-                <data android:mimeType="application/octet-stream" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/vnd.age" />
+                <data android:mimeType="application/age" />
+                <data android:mimeType="application/x-age" />
                 <data android:mimeType="application/x-age-encrypted" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 
