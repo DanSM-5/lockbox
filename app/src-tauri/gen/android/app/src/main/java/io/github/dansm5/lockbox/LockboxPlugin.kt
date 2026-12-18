@@ -1,0 +1,303 @@
+package io.github.dansm5.lockbox
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
+import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
+import androidx.activity.result.ActivityResult
+import androidx.core.view.WindowCompat
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.Executors
+
+@InvokeArg
+class PickArgs {
+    /** Empty folder in app storage to copy the picks into (made by the Rust side). */
+    lateinit var dir: String
+    var multiple: Boolean = false
+}
+
+@InvokeArg
+class SaveArgs {
+    /** File in app storage to save. */
+    lateinit var path: String
+    /** Suggested name in the "Save as" picker. */
+    lateinit var name: String
+}
+
+@InvokeArg
+class ExportArgs {
+    /** Folder in app storage whose copy goes into the folder the person picks. */
+    lateinit var path: String
+}
+
+@InvokeArg
+class BarsArgs {
+    var dark: Boolean = false
+}
+
+private class NoSpace : IOException("not enough free space")
+
+/**
+ * Lockbox's Android file bridge (D-025). Android hands out content:// URIs rather than paths, so
+ * picked files and folders are copied into app storage, where the Rust core works on plain
+ * paths, and results are copied out to wherever the person chooses. Copies run off the main
+ * thread. Results: `{paths: [...]}` or `{saved: "name"}`; `{cancelled: true}` if the picker was
+ * closed; rejections carry code "noSpace" when app storage is too full.
+ */
+@TauriPlugin
+class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
+    private val io = Executors.newSingleThreadExecutor()
+    private val resolver get() = activity.contentResolver
+
+    // ---------- system bars ----------
+
+    /** Status and navigation bar icons follow the app's theme, not the phone's (the app draws edge to edge). */
+    @Command
+    fun setSystemBars(invoke: Invoke) {
+        val args = invoke.parseArgs(BarsArgs::class.java)
+        activity.runOnUiThread {
+            val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            bars.isAppearanceLightStatusBars = !args.dark
+            bars.isAppearanceLightNavigationBars = !args.dark
+            invoke.resolve()
+        }
+    }
+
+    // ---------- pick files ----------
+
+    @Command
+    fun pickFiles(invoke: Invoke) {
+        val args = invoke.parseArgs(PickArgs::class.java)
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, args.multiple)
+        startActivityForResult(invoke, intent, "pickFilesResult")
+    }
+
+    @ActivityCallback
+    fun pickFilesResult(invoke: Invoke, result: ActivityResult) {
+        val data = result.data
+        if (result.resultCode != Activity.RESULT_OK || data == null) return cancelled(invoke)
+        val uris = mutableListOf<Uri>()
+        val clip = data.clipData
+        if (clip != null) for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri) else data.data?.let { uris.add(it) }
+        val args = invoke.parseArgs(PickArgs::class.java)
+        background(invoke) { paths(copyIn(uris, File(args.dir))) }
+    }
+
+    /** Copies shared or picked documents into [dir]; returns the new paths. Also used for Share intents. */
+    fun copyIn(uris: List<Uri>, dir: File): List<String> {
+        dir.mkdirs()
+        val metas = uris.map { it to meta(it) }
+        ensureSpace(dir, metas.sumOf { it.second.size })
+        val taken = mutableSetOf<String>()
+        return metas.map { (uri, m) ->
+            val target = File(dir, Names.unique(Names.safe(m.name, "file"), taken))
+            copy(uri, target)
+            target.path
+        }
+    }
+
+    // ---------- pick a folder ----------
+
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "pickFolderResult")
+    }
+
+    @ActivityCallback
+    fun pickFolderResult(invoke: Invoke, result: ActivityResult) {
+        val tree = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || tree == null) return cancelled(invoke)
+        val args = invoke.parseArgs(PickArgs::class.java)
+        background(invoke) {
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            val rootName = Names.safe(meta(DocumentsContract.buildDocumentUriUsingTree(tree, rootId)).name, "folder")
+            val entries = mutableListOf<TreeEntry>()
+            walk(tree, rootId, rootName, entries)
+            val dir = File(args.dir)
+            dir.mkdirs()
+            ensureSpace(dir, entries.sumOf { it.size })
+            File(dir, rootName).mkdirs()
+            for (e in entries) {
+                val target = File(dir, e.relPath)
+                if (e.isDir) target.mkdirs() else copy(DocumentsContract.buildDocumentUriUsingTree(tree, e.docId), target)
+            }
+            paths(listOf(File(dir, rootName).path))
+        }
+    }
+
+    private class TreeEntry(val relPath: String, val docId: String, val isDir: Boolean, val size: Long)
+
+    /** Lists everything under [docId] (depth first), with paths relative to the copy's parent. */
+    private fun walk(tree: Uri, docId: String, relDir: String, out: MutableList<TreeEntry>) {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val cols = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val taken = mutableSetOf<String>()
+        val found = mutableListOf<TreeEntry>()
+        resolver.query(children, cols, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val name = Names.unique(Names.safe(c.getString(1), "file"), taken)
+                val isDir = c.getString(2) == Document.MIME_TYPE_DIR
+                val size = if (c.isNull(3)) 0L else c.getLong(3)
+                found.add(TreeEntry("$relDir/$name", id, isDir, if (isDir) 0L else size))
+            }
+        }
+        for (e in found) {
+            out.add(e)
+            if (e.isDir) walk(tree, e.docId, e.relPath, out)
+        }
+    }
+
+    // ---------- save a file ----------
+
+    @Command
+    fun saveFile(invoke: Invoke) {
+        val args = invoke.parseArgs(SaveArgs::class.java)
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, args.name)
+        startActivityForResult(invoke, intent, "saveFileResult")
+    }
+
+    @ActivityCallback
+    fun saveFileResult(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) return cancelled(invoke)
+        val args = invoke.parseArgs(SaveArgs::class.java)
+        background(invoke) {
+            try {
+                copyOut(File(args.path), uri)
+            } catch (e: Exception) {
+                // Don't leave an empty or partial file behind.
+                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                throw e
+            }
+            saved(meta(uri).name ?: args.name)
+        }
+    }
+
+    // ---------- export a folder ----------
+
+    @Command
+    fun exportFolder(invoke: Invoke) {
+        startActivityForResult(invoke, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "exportFolderResult")
+    }
+
+    @ActivityCallback
+    fun exportFolderResult(invoke: Invoke, result: ActivityResult) {
+        val tree = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || tree == null) return cancelled(invoke)
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        background(invoke) {
+            val src = File(args.path)
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+            // Never overwrite: the copy goes into a new folder with a free name.
+            val name = Names.unique(src.name, childNames(tree, rootId))
+            val created = DocumentsContract.createDocument(resolver, parent, Document.MIME_TYPE_DIR, name)
+                ?: throw IOException("couldn't create folder $name")
+            try {
+                exportChildren(src, created)
+            } catch (e: Exception) {
+                runCatching { DocumentsContract.deleteDocument(resolver, created) }
+                throw e
+            }
+            val parentName = meta(parent).name
+            saved(if (parentName != null) "$parentName/${meta(created).name ?: name}" else name)
+        }
+    }
+
+    private fun childNames(tree: Uri, docId: String): MutableSet<String> {
+        val names = mutableSetOf<String>()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        resolver.query(children, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
+            while (c.moveToNext()) c.getString(0)?.let { names.add(it.lowercase()) }
+        }
+        return names
+    }
+
+    private fun exportChildren(dir: File, target: Uri) {
+        for (f in dir.listFiles().orEmpty().sortedBy { it.name }) {
+            if (f.isDirectory) {
+                val sub = DocumentsContract.createDocument(resolver, target, Document.MIME_TYPE_DIR, f.name)
+                    ?: throw IOException("couldn't create folder ${f.name}")
+                exportChildren(f, sub)
+            } else {
+                val doc = DocumentsContract.createDocument(resolver, target, mimeFor(f.name), f.name)
+                    ?: throw IOException("couldn't create ${f.name}")
+                copyOut(f, doc)
+            }
+        }
+    }
+
+    // ---------- helpers ----------
+
+    private class Meta(val name: String?, val size: Long)
+
+    private fun meta(uri: Uri): Meta {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val name = if (c.isNull(0)) null else c.getString(0)
+                val size = if (c.isNull(1)) 0L else c.getLong(1)
+                return Meta(name, size)
+            }
+        }
+        return Meta(uri.lastPathSegment, 0L)
+    }
+
+    private fun copy(from: Uri, to: File) {
+        to.parentFile?.mkdirs()
+        val input = resolver.openInputStream(from) ?: throw IOException("couldn't read $from")
+        input.use { i -> FileOutputStream(to).use { o -> i.copyTo(o, 1 shl 16) } }
+    }
+
+    private fun copyOut(from: File, to: Uri) {
+        val output = resolver.openOutputStream(to, "w") ?: throw IOException("couldn't write $to")
+        output.use { o -> FileInputStream(from).use { i -> i.copyTo(o, 1 shl 16) } }
+    }
+
+    private fun ensureSpace(dir: File, needed: Long) {
+        if (!Names.fits(needed, dir.usableSpace)) throw NoSpace()
+    }
+
+    private fun mimeFor(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
+
+    private fun background(invoke: Invoke, work: () -> JSObject) {
+        io.execute {
+            try {
+                invoke.resolve(work())
+            } catch (e: NoSpace) {
+                invoke.reject(e.message, "noSpace")
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: e.toString(), "io")
+            }
+        }
+    }
+
+    private fun cancelled(invoke: Invoke) = invoke.resolve(JSObject().put("cancelled", true))
+
+    private fun paths(list: List<String>) = JSObject().put("paths", JSArray.from(list.toTypedArray()))
+
+    private fun saved(name: String) = JSObject().put("saved", name)
+}

@@ -1,7 +1,10 @@
 //! Tauri backend: thin commands over lockbox-core. All real work happens in the core; this
 //! layer adds the stored key, saved contacts, native dialogs and one-job-at-a-time control.
 
+#[cfg(target_os = "android")]
+mod android;
 mod store;
+mod temp;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -114,6 +117,8 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> CmdResult<T> + Send + '
 #[serde(rename_all = "camelCase")]
 struct AppInfo {
     version: &'static str,
+    /// "android" or "desktop": the UI adapts its file flow (D-025) and layout (D-028).
+    platform: &'static str,
     config_dir: String,
     has_key: bool,
     my_public_key: Option<String>,
@@ -150,6 +155,7 @@ fn app_info(state: State<AppState>) -> AppInfo {
     let s = state.store.load();
     AppInfo {
         version: core::VERSION,
+        platform: if cfg!(target_os = "android") { "android" } else { "desktop" },
         config_dir: state.store.dir().display().to_string(),
         has_key: state.store.has_identity(),
         my_public_key: s.my_public_key.clone(),
@@ -198,14 +204,22 @@ async fn reveal_secret_key(state: State<'_, AppState>, passphrase: String) -> Cm
 #[tauri::command]
 async fn export_protected_key(app: AppHandle, state: State<'_, AppState>, title: String) -> CmdResult<Option<String>> {
     let src = state.store.identity_path();
-    let picked = blocking({
-        let app = app.clone();
-        move || Ok(app.dialog().file().set_title(title).set_file_name("lockbox-key.age").blocking_save_file())
-    })
-    .await?;
-    let Some(dest) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    std::fs::copy(&src, &dest).map_err(|e| Error::Io { path: Some(dest.clone()), source: e })?;
-    Ok(Some(dest.display().to_string()))
+    #[cfg(target_os = "android")]
+    {
+        let _ = title;
+        return blocking(move || app.state::<android::Bridge>().save_file(&src, "lockbox-key.age")).await;
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let picked = blocking({
+            let app = app.clone();
+            move || Ok(app.dialog().file().set_title(title).set_file_name("lockbox-key.age").blocking_save_file())
+        })
+        .await?;
+        let Some(dest) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        std::fs::copy(&src, &dest).map_err(|e| Error::Io { path: Some(dest.clone()), source: e })?;
+        Ok(Some(dest.display().to_string()))
+    }
 }
 
 #[tauri::command]
@@ -269,23 +283,35 @@ fn one(p: Option<tauri_plugin_dialog::FilePath>) -> Option<String> {
 
 #[tauri::command]
 async fn pick_files(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = title;
+        return blocking(move || app.state::<android::Bridge>().pick_files(true)).await;
+    }
+    #[cfg(not(target_os = "android"))]
     blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_files()))).await
 }
 
 #[tauri::command]
 async fn pick_folders(app: AppHandle, title: String) -> CmdResult<Vec<String>> {
-    #[cfg(desktop)]
-    return blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_folders()))).await;
-    // Android has no folder picker in the dialog plugin; our own plugin replaces this (D-025).
-    #[cfg(mobile)]
+    // Android has no folder picker in the dialog plugin; our own plugin replaces it (D-025).
+    #[cfg(target_os = "android")]
     {
-        let _ = (app, title);
-        Err(UiError::new("notSupported", "folder picking"))
+        let _ = title;
+        return blocking(move || app.state::<android::Bridge>().pick_folder()).await;
     }
+    #[cfg(not(target_os = "android"))]
+    blocking(move || Ok(paths(app.dialog().file().set_title(title).blocking_pick_folders()))).await
 }
 
 #[tauri::command]
 async fn pick_locked_file(app: AppHandle, title: String, locked_files: String, all_files: String) -> CmdResult<Option<String>> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = (title, locked_files, all_files);
+        return blocking(move || Ok(app.state::<android::Bridge>().pick_files(false)?.into_iter().next())).await;
+    }
+    #[cfg(not(target_os = "android"))]
     blocking(move || {
         Ok(one(
             app.dialog()
@@ -301,26 +327,85 @@ async fn pick_locked_file(app: AppHandle, title: String, locked_files: String, a
 
 #[tauri::command]
 async fn pick_folder(app: AppHandle, title: String, start: Option<String>) -> CmdResult<Option<String>> {
-    #[cfg(desktop)]
-    return blocking(move || {
+    // On Android the destination is chosen after unlocking (export_folder).
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, title, start);
+        Err(UiError::new("notSupported", "choose the folder after unlocking"))
+    }
+    #[cfg(not(target_os = "android"))]
+    blocking(move || {
         let mut d = app.dialog().file().set_title(title);
         if let Some(s) = start {
             d = d.set_directory(s);
         }
         Ok(one(d.blocking_pick_folder()))
     })
-    .await;
-    #[cfg(mobile)]
-    {
-        let _ = (app, title, start);
-        Err(UiError::new("notSupported", "folder picking"))
-    }
+    .await
 }
 
 #[tauri::command]
 async fn pick_save_file(app: AppHandle, title: String, dir: String, name: String) -> CmdResult<Option<String>> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = (app, title, dir, name);
+        Err(UiError::new("notSupported", "the locked file is saved after locking (save_file)"))
+    }
+    #[cfg(not(target_os = "android"))]
     blocking(move || Ok(one(app.dialog().file().set_title(title).set_directory(dir).set_file_name(name).blocking_save_file())))
         .await
+}
+
+// ---------- Android: saving results out of app storage (D-025) ----------
+
+/// Lets the person save a copy of a locked file waiting in app storage. None if cancelled.
+#[tauri::command]
+async fn save_file(app: AppHandle, path: String) -> CmdResult<Option<String>> {
+    #[cfg(target_os = "android")]
+    return blocking(move || {
+        let p = PathBuf::from(&path);
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        app.state::<android::Bridge>().save_file(&p, &name)
+    })
+    .await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, path);
+        Err(UiError::new("notSupported", "desktop saves in place"))
+    }
+}
+
+/// Copies an unlocked folder from app storage into a new folder inside one the person picks.
+#[tauri::command]
+async fn export_folder(app: AppHandle, path: String) -> CmdResult<Option<String>> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().export_folder(Path::new(&path))).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, path);
+        Err(UiError::new("notSupported", "desktop unlocks in place"))
+    }
+}
+
+/// Android: makes the status and navigation bar icons readable on the app's theme.
+#[tauri::command]
+async fn set_system_bars(app: AppHandle, dark: bool) -> CmdResult<()> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().set_system_bars(dark)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, dark);
+        Ok(())
+    }
+}
+
+/// Deletes the temporary copies that `paths` belong to (Android); nothing on desktop.
+#[tauri::command]
+fn discard_temp(app: AppHandle, paths: Vec<String>) {
+    #[cfg(target_os = "android")]
+    app.state::<android::Bridge>().discard(&paths);
+    #[cfg(not(target_os = "android"))]
+    let _ = (app, paths);
 }
 
 // ---------- lock ----------
@@ -382,14 +467,20 @@ struct Suggestion {
 
 /// Where to save a new locked file by default: next to the first item, with a name that is free.
 #[tauri::command]
-fn suggest_output(inputs: Vec<String>, compression: String) -> CmdResult<Suggestion> {
+fn suggest_output(app: AppHandle, inputs: Vec<String>, compression: String) -> CmdResult<Suggestion> {
     let c: Compression = compression.parse().map_err(|m| UiError::new("invalidInput", m))?;
     let inputs: Vec<PathBuf> = inputs.into_iter().map(PathBuf::from).collect();
-    let dir = inputs
-        .first()
-        .and_then(|p| p.parent())
-        .map(Path::to_path_buf)
-        .ok_or_else(|| UiError::new("invalidInput", "nothing selected"))?;
+    if inputs.is_empty() {
+        return Err(UiError::new("invalidInput", "nothing selected"));
+    }
+    // Android: locked files wait in app storage until the person saves them (D-025).
+    #[cfg(target_os = "android")]
+    let dir = app.state::<android::Bridge>().out_dir()?;
+    #[cfg(not(target_os = "android"))]
+    let dir = {
+        let _ = app;
+        inputs[0].parent().map(Path::to_path_buf).unwrap_or_default()
+    };
     let name = core::naming::locked_file_name(&core::naming::suggest_base_name(&inputs), c, "age");
     let free = core::naming::unique_path(&dir, &name);
     Ok(Suggestion {
@@ -597,8 +688,10 @@ fn startup_files() -> Vec<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(android::init());
+    builder
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             app.manage(AppState {
@@ -624,6 +717,10 @@ pub fn run() {
             pick_locked_file,
             pick_folder,
             pick_save_file,
+            save_file,
+            export_folder,
+            discard_temp,
+            set_system_bars,
             describe,
             suggest_output,
             lock,
