@@ -17,11 +17,17 @@ before the release is tagged.
 
 ### Fixes
 
+- **ui:** keep the locked file's size on one line (4de1324)
+- **ui:** wrap long names in What's inside in their own column, breaking at spaces first (9ccd18d, 1894d08)
+- **ui:** don't split file sizes across lines in What's inside (23d32ed)
+- **ui:** keep file and folder names readable in the Lock list on phones (967bde9)
 - **ui:** keep saved keys readable on narrow screens (d0e5aec)
 - **android:** give debug builds their own package through the Tauri config (94f217a)
 
 ### Documentation
 
+- **play:** add English and Spanish phone screenshots
+- **play:** target 13 and over (1dd8981)
 - **play:** add the store listing, form answers and graphics (4970032)
 - add the privacy policy in English and Spanish (75a0936)
 - record no internet permission and the Play listing decisions (9304453)
