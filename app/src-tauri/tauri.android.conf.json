@@ -5,6 +5,7 @@
     "fileAssociations": [],
     "android": {
       "minSdkVersion": 24,
+      "debugApplicationIdSuffix": ".debug",
       "versionCode": 1
     }
   }

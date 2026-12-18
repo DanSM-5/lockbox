@@ -44,8 +44,10 @@ android {
     }
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".debug"
             // Installs next to the release app (own data, "Lockbox (debug)" in src/debug), so
-            // testing never needs uninstalling the real app and its key.
+            // testing never needs uninstalling the real app and its key. The Tauri CLI writes
+            // applicationIdSuffix here from bundle.android.debugApplicationIdSuffix.
             manifestPlaceholders["usesCleartextTraffic"] = "true"
             isDebuggable = true
             isJniDebuggable = true
