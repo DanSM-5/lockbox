@@ -288,9 +288,14 @@ function contactsCard(ctx: Ctx): HTMLElement {
           "li",
           {},
           h("div", { class: "grow" }, h("strong", {}, c.label), " ", h("span", { class: "badge" }, t(`keys.kind.${c.kind}`)), h("br", {}), h("code", { class: "muted" }, c.fingerprint)),
-          h("div", { class: "choice" }, always, h("label", { for: id }, t("keys.saved.always"))),
-          ...(c.kind === "invalid" ? [] : [qr]),
-          remove,
+          // One block, so on a narrow screen it moves under the name as a single row.
+          h(
+            "div",
+            { class: "contact-actions" },
+            h("div", { class: "choice" }, always, h("label", { for: id }, t("keys.saved.always"))),
+            ...(c.kind === "invalid" ? [] : [qr]),
+            remove,
+          ),
         ),
       );
     }
