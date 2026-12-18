@@ -1,4 +1,3 @@
-import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -7,12 +6,18 @@ plugins {
     id("rust")
 }
 
-val tauriProperties = Properties().apply {
-    val propFile = file("tauri.properties")
-    if (propFile.exists()) {
-        propFile.inputStream().use { load(it) }
-    }
-}
+// The version comes from the root Cargo.toml, the project's single source (D-016).
+// versionCode = major × 1,000,000 + minor × 1,000 + patch, so it always increases.
+val cargoVersion: String = Regex("""(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"""")
+    .find(rootProject.file("../../../../Cargo.toml").readText())
+    ?.groupValues?.get(1)
+    ?: error("no [workspace.package] version in Cargo.toml")
+val cargoVersionCode: Int = cargoVersion.substringBefore('-').split('.').map { it.toInt() }
+    .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
+
+// Release signing with the Play upload key (D-024), only when these are set: CI sets them from
+// repository secrets; locally, point them at your own copy of the keystore.
+val uploadKeystore: String? = System.getenv("ANDROID_KEYSTORE_FILE")
 
 android {
     compileSdk = 36
@@ -22,8 +27,18 @@ android {
         applicationId = "io.github.dansm5.lockbox"
         minSdk = 24
         targetSdk = 36
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
-        versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+        versionCode = cargoVersionCode
+        versionName = cargoVersion
+    }
+    signingConfigs {
+        if (uploadKeystore != null) {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +54,7 @@ android {
             }
         }
         getByName("release") {
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
             optimization {
                enable = true
             }
