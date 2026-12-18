@@ -1,6 +1,6 @@
 # Sharing keys by QR code: plan
 
-Status: steps 1–4 done (core rules; showing QR codes; reading them from pictures; private key transfer); step 5 next. Step 8 is the Play material deferred from the Android plan.
+Status: steps 1–5 done (core rules; showing QR codes; reading them from pictures; private key transfer; OS authentication); step 6 next. Windows Hello, Touch ID and polkit still need trying on those systems. Step 8 is the Play material deferred from the Android plan.
 
 ## 1. Goal
 
@@ -65,10 +65,10 @@ passphrase. `notSetUp` continues with the passphrase alone and shows a one-time 
 
 | Platform | Mechanism | Notes |
 |---|---|---|
-| Android | AndroidX Biometric `BiometricPrompt`, biometric or screen lock | Android 7–10 fall back to the screen-lock screen |
-| Windows | Windows Hello, `UserConsentVerifier` (for the app's window) | `windows` crate, already in Tauri's dependency tree |
-| macOS | `LAContext` device-owner authentication (Touch ID or password) | `objc2-local-authentication`; macOS stays untested |
-| Linux | polkit action `io.github.DanSM-5.lockbox.confirm-owner` (`auth_self`), checked with `pkcheck` | The `.deb`/`.rpm` install the action file; without it (AppImage) → `notSetUp` |
+| Android | AndroidX Biometric 1.1 `BiometricPrompt`, biometric or screen lock | No screen lock → `notSetUp` |
+| Windows | Windows Hello, `UserConsentVerifier` (for the app's window) | `windows` crate, already in Tauri's dependency tree; compiled only in CI until tested on Windows |
+| macOS | `LAContext` device-owner authentication (Touch ID or password) | `objc2-local-authentication`; compiled only in CI, untested |
+| Linux | polkit action `io.github.dansm5.lockbox.confirm-owner` (`auth_self`; polkit IDs are lowercase), checked with `pkcheck` | The `.deb`/`.rpm` install `app/src-tauri/linux/io.github.dansm5.lockbox.policy`; without it (AppImage) or without a polkit agent → `notSetUp` |
 
 ## 6. Steps
 
