@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ backup and device transfer (D-032): settings and the passphrase-protected key. Only Lockbox's config folder (Tauri's app_config_dir); the cache and WebView data are never backed up. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="root" path="io.github.dansm5.lockbox/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="io.github.dansm5.lockbox/" />
+    </device-transfer>
+</data-extraction-rules>

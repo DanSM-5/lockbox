@@ -1,6 +1,7 @@
 /target/
 node_modules/
 /app/dist/
-/app/src-tauri/gen/
+# Tauri-generated files; the Android project in gen/android is kept (it has its own .gitignore)
+/app/src-tauri/gen/schemas/
 *.part
 /tmp/

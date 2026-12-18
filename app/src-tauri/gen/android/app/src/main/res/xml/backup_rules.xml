@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7–11 auto backup (D-032): settings and the passphrase-protected key. Only Lockbox's config folder (Tauri's app_config_dir); the cache and WebView data are never backed up. -->
+<full-backup-content>
+    <include domain="root" path="io.github.dansm5.lockbox/" />
+</full-backup-content>
