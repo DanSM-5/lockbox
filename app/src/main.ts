@@ -6,6 +6,7 @@ import { errorNotice } from "./dom.ts";
 import { resolveLanguage, setLanguage, translateStatic } from "./i18n/index.ts";
 import { getPreference, loadPreferences, onPreferenceChange, PREFERENCES } from "./preferences.ts";
 import { tauri } from "./tauri.ts";
+import { resetSubview } from "./subview.ts";
 import { applyTheme } from "./theme.ts";
 import { renderBackup } from "./views/backup.ts";
 import type { Ctx, Route } from "./views/context.ts";
@@ -41,6 +42,7 @@ function currentRoute(): Route {
 
 function render(): void {
   const route = currentRoute();
+  resetSubview();
   if (route !== "unlock") forgetUnlockSecret();
   main.replaceChildren();
   for (const a of document.querySelectorAll<HTMLAnchorElement>("nav a")) {

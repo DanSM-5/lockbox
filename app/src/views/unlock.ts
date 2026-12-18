@@ -3,6 +3,7 @@ import type { FileInfo, ListEntry, OpenRequest, UnlockResult, UnlockWarning } fr
 import { busy, clear, errorNotice, h, notice, passwordField, progressPanel } from "../dom.ts";
 import { formatBytes, formatFiles } from "../format.ts";
 import { t, tn } from "../i18n/index.ts";
+import { closeSubview, openSubview } from "../subview.ts";
 import type { Ctx } from "./context.ts";
 
 const state = {
@@ -218,6 +219,7 @@ function showSaveUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
 }
 
 function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
+  openSubview(() => rerender?.());
   const files = entries.filter((e) => !e.isDir);
   const total = files.reduce((s, e) => s + e.size, 0);
   root.replaceChildren(
@@ -228,7 +230,7 @@ function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
       { class: "listing" },
       ...entries.map((e) => h("li", {}, h("span", { "aria-hidden": "true" }, e.isDir ? "📁 " : "📄 "), e.path, e.isDir ? "" : h("span", { class: "muted" }, `  ${formatBytes(e.size)}`))),
     ),
-    h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: () => rerender?.() }, t("common.back"))),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: closeSubview }, t("common.back"))),
   );
 }
 
