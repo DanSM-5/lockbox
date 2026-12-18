@@ -1,6 +1,6 @@
 # Sharing keys by QR code: plan
 
-Status: steps 1–2 done (core rules; showing QR codes); step 3 next. Step 8 is the Play material deferred from the Android plan.
+Status: steps 1–3 done (core rules; showing QR codes; reading them from pictures); step 4 next. Step 8 is the Play material deferred from the Android plan.
 
 ## 1. Goal
 
