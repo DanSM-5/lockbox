@@ -38,7 +38,6 @@ pub fn for_secret(identity: &SecretString) -> Result<QrView, UiError> {
 }
 
 /// The QR code for a sealed key transfer (D-035).
-#[cfg_attr(not(test), expect(dead_code, reason = "the transfer screen comes in step 4"))]
 pub fn for_transfer(sealed: &str) -> Result<QrView, UiError> {
     make(sealed, EcLevel::M)
 }

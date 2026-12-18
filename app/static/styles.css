@@ -171,6 +171,11 @@ dialog.qr-view textarea { width: 100%; }
 .backup-qr svg.qr { width: 160px; flex: none; }
 .backup-qr figcaption { font-size: 0.9rem; }
 .icon-svg { width: 18px; height: 18px; vertical-align: middle; }
+.transfer-code-label { margin: 8px 0 0; text-align: center; font-weight: 600; }
+.transfer-code {
+  margin: 4px 0 12px; text-align: center; font: 700 1.9rem/1.2 ui-monospace, monospace; letter-spacing: 0.08em;
+  user-select: all;
+}
 
 .manual { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 26px 20px; }
 .manual h1 { margin-top: 0.6em; }

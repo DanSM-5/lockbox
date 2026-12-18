@@ -209,6 +209,28 @@ async fn recipient_qr(recipient: String) -> CmdResult<qr::QrView> {
     qr::for_recipient(&recipient)
 }
 
+/// A private key transfer (D-035): the one-time code to show and the QR code holding the key
+/// sealed with it. The key itself never reaches the UI.
+#[derive(Serialize)]
+struct TransferView {
+    code: String,
+    qr: qr::QrView,
+}
+
+#[tauri::command]
+async fn start_transfer(state: State<'_, AppState>, passphrase: String) -> CmdResult<TransferView> {
+    let (code, sealed) = seal_my_key(&state.store, passphrase)?;
+    Ok(TransferView { code: code.expose_secret().to_owned(), qr: qr::for_transfer(&sealed)? })
+}
+
+/// Unlocks your key and seals it for transfer with a new code: (code, sealed transfer).
+fn seal_my_key(store: &Store, passphrase: String) -> CmdResult<(SecretString, String)> {
+    let id = store.unlock_identity(&secret(passphrase))?;
+    let code = core::share::new_transfer_code()?;
+    let sealed = core::share::seal_transfer(&id, &code)?;
+    Ok((code, sealed))
+}
+
 /// The QR code for the secret key on the backup sheet, from the text reveal_secret_key gave.
 #[tauri::command]
 async fn secret_qr(text: String) -> CmdResult<qr::QrView> {
@@ -902,6 +924,7 @@ pub fn run() {
             read_key_file,
             recipient_qr,
             secret_qr,
+            start_transfer,
             share_text,
             pick_picture,
             decode_qr,
@@ -978,6 +1001,18 @@ mod tests {
         assert!(JobGuard::start(&state).is_err());
         drop(g);
         assert!(JobGuard::start(&state).is_ok());
+    }
+
+    #[test]
+    fn transfers_need_your_passphrase_and_open_with_the_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path().to_path_buf());
+        let kp = keys::generate(KeyKind::PostQuantum).unwrap();
+        store.save_identity(&kp.identity, &secret("my passphrase".into()), false).unwrap();
+        assert_eq!(seal_my_key(&store, "wrong".into()).unwrap_err().code, "wrongPassphrase");
+        let (code, sealed) = seal_my_key(&store, "my passphrase".into()).unwrap();
+        let id = load_import(&sealed, Some(code)).unwrap();
+        assert_eq!(keys::recipient_of(&id).unwrap(), kp.recipient);
     }
 
     #[test]

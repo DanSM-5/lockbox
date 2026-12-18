@@ -111,6 +111,8 @@ export const api = {
   /** The text of a key file the person picks, or null if they closed the picker. */
   recipientQr: (recipient: string) => call<QrView>("recipient_qr", { recipient }),
   secretQr: (text: string) => call<QrView>("secret_qr", { text }),
+  /** A one-time key transfer (D-035): the code to show and the QR code. */
+  startTransfer: (passphrase: string) => call<{ code: string; qr: QrView }>("start_transfer", { passphrase }),
   classifyScan: (text: string) => call<ScanView>("classify_scan", { text }),
   /** Desktop: the bytes of a picture the person picks (empty if they closed the picker). */
   pickPicture: (title: string, pictures: string) => call<ArrayBuffer>("pick_picture", { title, pictures }),

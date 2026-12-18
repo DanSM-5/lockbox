@@ -1,5 +1,5 @@
 import { api } from "../api.ts";
-import type { Contact, ScanView } from "../api.ts";
+import type { Contact, QrView, ScanView } from "../api.ts";
 import { askPassphrase, busy, clear, confirmDialog, errorNotice, h, notice, passwordField } from "../dom.ts";
 import { t } from "../i18n/index.ts";
 import { checkNewPassphrase } from "../passphrase.ts";
@@ -67,6 +67,15 @@ function myKeyCard(ctx: Ctx): HTMLElement {
     busy(qr, out, () => showKeyQr(t("keys.qr.mine.title"), t("keys.qr.mine.subtitle"), key)),
   );
 
+  const transfer = h("button", { type: "button" }, t("keys.transfer"));
+  transfer.addEventListener("click", () =>
+    busy(transfer, out, async () => {
+      const p = await askPassphrase(t("keys.transfer"), t("keys.transfer.prompt"));
+      if (!p) return;
+      showTransfer(await api.startTransfer(p));
+    }),
+  );
+
   const backup = h("button", { type: "button" }, t("keys.backup"));
   backup.addEventListener("click", () =>
     busy(backup, out, async () => {
@@ -110,7 +119,7 @@ function myKeyCard(ctx: Ctx): HTMLElement {
     h("h2", {}, t("keys.mine.title")),
     h("p", { class: "muted" }, t("keys.mine.intro")),
     keyBox,
-    h("div", { class: "row" }, qr, copy, backup, exportBtn, change),
+    h("div", { class: "row" }, qr, copy, transfer, backup, exportBtn, change),
     out,
     h("details", {}, h("summary", {}, t("keys.replace")), importCard(ctx, true)),
   );
@@ -128,6 +137,33 @@ async function showKeyQr(title: string, subtitle: string, key: string): Promise<
     qr: view,
     body: [h("details", {}, h("summary", {}, t("keys.qr.text")), text), note],
     actions: [shareTextButton(key, (copied) => copied && note.replaceChildren(notice("ok", t("keys.copied.short"))))],
+  });
+}
+
+/** How long the private key QR code stays on screen (D-035). */
+const TRANSFER_SECONDS = 120;
+
+/** Shows the private key transfer: QR code, the one-time code, a countdown and a warning. */
+function showTransfer(transfer: { code: string; qr: QrView }): void {
+  let left = TRANSFER_SECONDS;
+  const countdown = h("p", { class: "muted" }, t("keys.transfer.expires", { seconds: String(left) }));
+  const timer = window.setInterval(() => {
+    left -= 1;
+    countdown.textContent = t("keys.transfer.expires", { seconds: String(left) });
+    if (left <= 0) view.close();
+  }, 1000);
+  const view = showQr({
+    title: t("keys.transfer"),
+    subtitle: t("keys.transfer.subtitle", { keys: t("nav.keys"), import: t("keys.import.title") }),
+    qr: transfer.qr,
+    secure: true,
+    body: [
+      h("p", { class: "transfer-code-label" }, t("scan.code.title")),
+      h("p", { class: "transfer-code" }, transfer.code),
+      notice("error", t("keys.transfer.warning")),
+      countdown,
+    ],
+    onClose: () => window.clearInterval(timer),
   });
 }
 
