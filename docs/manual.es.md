@@ -64,8 +64,9 @@ años.
 ### Computadora nueva
 
 Instala Lockbox, abre **Claves** y, en **Ya tengo una clave**, pega la clave secreta de tu
-página de respaldo (o el contenido de una copia protegida). Elige una frase de contraseña para
-la computadora nueva. Todo lo que bloqueaste antes se vuelve a abrir.
+página de respaldo, o toca **Elegir un archivo de clave…** y elige una copia protegida que
+hayas guardado (por ejemplo `lockbox-key.age` en una memoria USB). Elige una frase de
+contraseña para la computadora nueva. Todo lo que bloqueaste antes se vuelve a abrir.
 
 ## Bloquear archivos
 

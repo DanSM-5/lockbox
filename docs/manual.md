@@ -59,8 +59,9 @@ quantum computers, which matters for files kept for many years.
 ### New computer
 
 Install Lockbox, open **Keys**, and under **I already have a key** paste the secret key from
-your backup page (or the contents of a protected copy). Choose a passphrase for the new
-computer. Everything you locked before opens again.
+your backup page, or press **Choose a key file…** and pick a protected copy you saved (for
+example `lockbox-key.age` on a USB stick). Choose a passphrase for the new computer.
+Everything you locked before opens again.
 
 ## Locking files
 

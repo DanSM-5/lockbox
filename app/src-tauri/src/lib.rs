@@ -188,6 +188,42 @@ async fn import_key(
     Ok(state.store.save_identity(&id, &secret(new_passphrase), replace)?)
 }
 
+/// Key files are a few KB: anything much bigger isn't one.
+const KEY_FILE_MAX: u64 = 256 * 1024;
+
+/// The text of a key file (a secret key, or a protected key file), for import_key to check.
+fn read_key_text(path: &std::path::Path) -> CmdResult<String> {
+    let io = |e: std::io::Error| UiError::new("io", e.to_string());
+    let invalid = || UiError::new("invalidKey", "not a key file");
+    if std::fs::metadata(path).map_err(io)?.len() > KEY_FILE_MAX {
+        return Err(invalid());
+    }
+    String::from_utf8(std::fs::read(path).map_err(io)?).map_err(|_| invalid())
+}
+
+/// Lets the person pick a key file and returns its text, or None if they closed the picker.
+#[tauri::command]
+async fn read_key_file(app: AppHandle, title: String) -> CmdResult<Option<String>> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = title;
+        return blocking(move || {
+            let bridge = app.state::<android::Bridge>();
+            let picked = bridge.pick_files(false)?;
+            let text = picked.first().map(|p| read_key_text(std::path::Path::new(p))).transpose();
+            bridge.discard(&picked);
+            text
+        })
+        .await;
+    }
+    #[cfg(not(target_os = "android"))]
+    blocking(move || match one(app.dialog().file().set_title(title).blocking_pick_file()) {
+        Some(p) => read_key_text(std::path::Path::new(&p)).map(Some),
+        None => Ok(None),
+    })
+    .await
+}
+
 #[tauri::command]
 async fn change_passphrase(state: State<'_, AppState>, old: String, new: String) -> CmdResult<()> {
     Ok(state.store.change_passphrase(&secret(old), &secret(new))?)
@@ -724,6 +760,7 @@ pub fn run() {
             app_info,
             create_key,
             import_key,
+            read_key_file,
             change_passphrase,
             reveal_secret_key,
             export_protected_key,
@@ -794,5 +831,23 @@ mod tests {
         assert!(JobGuard::start(&state).is_err());
         drop(g);
         assert!(JobGuard::start(&state).is_ok());
+    }
+
+    #[test]
+    fn reads_key_files_and_refuses_anything_else() {
+        let dir = tempfile::tempdir().unwrap();
+        let key = dir.path().join("key.txt");
+        std::fs::write(&key, "# created: today\nAGE-SECRET-KEY-1ABC\n").unwrap();
+        assert_eq!(read_key_text(&key).unwrap(), "# created: today\nAGE-SECRET-KEY-1ABC\n");
+
+        let binary = dir.path().join("photo.jpg");
+        std::fs::write(&binary, [0xff, 0xd8, 0xff, 0xe0, 0x00]).unwrap();
+        assert_eq!(read_key_text(&binary).unwrap_err().code, "invalidKey");
+
+        let big = dir.path().join("big.txt");
+        std::fs::write(&big, vec![b'a'; KEY_FILE_MAX as usize + 1]).unwrap();
+        assert_eq!(read_key_text(&big).unwrap_err().code, "invalidKey");
+
+        assert_eq!(read_key_text(&dir.path().join("missing")).unwrap_err().code, "io");
     }
 }

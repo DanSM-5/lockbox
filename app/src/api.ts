@@ -95,6 +95,8 @@ export const api = {
   createKey: (passphrase: string) => call<string>("create_key", { passphrase }),
   importKey: (text: string, currentPassphrase: string | null, newPassphrase: string, replace: boolean) =>
     call<string>("import_key", { text, currentPassphrase, newPassphrase, replace }),
+  /** The text of a key file the person picks, or null if they closed the picker. */
+  readKeyFile: (title: string) => call<string | null>("read_key_file", { title }),
   changePassphrase: (old: string, newPassphrase: string) => call<void>("change_passphrase", { old, new: newPassphrase }),
   revealSecretKey: (passphrase: string) => call<string>("reveal_secret_key", { passphrase }),
   exportProtectedKey: (title: string) => call<string | null>("export_protected_key", { title }),

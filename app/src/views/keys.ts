@@ -118,6 +118,13 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
   const text = h("textarea", { rows: "4", id: `import-text-${replace}`, class: "key", spellcheck: "false", placeholder: "AGE-SECRET-KEY-PQ-1…" });
   const p1 = passwordField(t("keys.import.passphrase"), `imp-pass-${replace}`, "new-password");
   const p2 = passwordField(t("common.typeAgain"), `imp-pass2-${replace}`, "new-password");
+  const fromFile = h("button", { type: "button" }, t("keys.import.file"));
+  fromFile.addEventListener("click", () =>
+    busy(fromFile, out, async () => {
+      const picked = await api.readKeyFile(t("keys.import.fileTitle"));
+      if (picked !== null) text.value = picked.trim();
+    }),
+  );
   const go = h("button", { type: "button", class: replace ? "danger" : "" }, replace ? t("keys.replace") : t("keys.import.go"));
   go.addEventListener("click", () =>
     busy(go, out, async () => {
@@ -149,6 +156,7 @@ function importCard(ctx: Ctx, replace: boolean): HTMLElement {
     h("p", { class: "muted" }, t("keys.import.intro")),
     h("label", { for: `import-text-${replace}` }, t("keys.import.secret")),
     text,
+    h("div", { class: "actions" }, fromFile),
     p1.field,
     p2.field,
     out,
