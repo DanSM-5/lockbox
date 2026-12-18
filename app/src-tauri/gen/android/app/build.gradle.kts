@@ -6,14 +6,16 @@ plugins {
     id("rust")
 }
 
-// The version comes from the root Cargo.toml, the project's single source (D-016).
-// versionCode = major × 1,000,000 + minor × 1,000 + patch, so it always increases.
+// The version comes from the root Cargo.toml, the project's single source (D-016); the
+// versionCode from tauri.android.conf.json, which scripts/version.mjs keeps in step (D-033).
 val cargoVersion: String = Regex("""(?ms)^\[workspace\.package\].*?^version\s*=\s*"([^"]+)"""")
     .find(rootProject.file("../../../../Cargo.toml").readText())
     ?.groupValues?.get(1)
     ?: error("no [workspace.package] version in Cargo.toml")
-val cargoVersionCode: Int = cargoVersion.substringBefore('-').split('.').map { it.toInt() }
-    .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
+@Suppress("UNCHECKED_CAST")
+val androidVersionCode: Int = (groovy.json.JsonSlurper().parse(rootProject.file("../../tauri.android.conf.json")) as Map<String, Any?>)
+    .let { (it["bundle"] as Map<String, Any?>)["android"] as Map<String, Any?> }["versionCode"]
+    .let { (it as? Number)?.toInt() ?: error("no bundle.android.versionCode in tauri.android.conf.json") }
 
 // Release signing with the Play upload key (D-024), only when these are set: CI sets them from
 // repository secrets; locally, point them at your own copy of the keystore.
@@ -27,7 +29,7 @@ android {
         applicationId = "io.github.dansm5.lockbox"
         minSdk = 24
         targetSdk = 36
-        versionCode = cargoVersionCode
+        versionCode = androidVersionCode
         versionName = cargoVersion
     }
     signingConfigs {
