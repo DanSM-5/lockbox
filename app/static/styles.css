@@ -61,7 +61,6 @@ button { overflow-wrap: normal; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.2rem; color: var(--text); text-decoration: none; }
 nav { display: flex; gap: 4px; }
 nav a { padding: 8px 14px; border-radius: 8px; text-decoration: none; color: var(--text); }
-nav a:hover { background: var(--accent-soft); }
 nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .card {
@@ -75,7 +74,11 @@ button {
   font: inherit; padding: 9px 18px; border-radius: 8px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface); color: var(--text);
 }
-button:hover:not(:disabled) { border-color: var(--accent); }
+/* Hover cues only with a real pointer: on touch screens :hover sticks after a tap. */
+@media (hover: hover) {
+  nav a:hover { background: var(--accent-soft); }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+}
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 button.danger { border-color: var(--error); color: var(--error); }
@@ -167,8 +170,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
    safe-area insets. */
 nav .nav-icon { display: none; }
 :root[data-platform="android"] { --tabbar: 62px; }
-/* Belt and braces: nothing may make the page wider than the screen. */
-:root[data-platform="android"], :root[data-platform="android"] body { overflow-x: hidden; }
+/* Belt and braces: nothing may make the page wider than the screen. Only on the root element:
+   on body it would become the scroll container and the sticky header would scroll away. */
+:root[data-platform="android"] { overflow-x: hidden; }
 :root[data-platform="android"] .topbar {
   position: sticky; top: 0; z-index: 5;
   padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
@@ -209,7 +213,6 @@ nav .nav-icon { display: none; }
 :root[data-platform="android"] .choice input { width: 24px; height: 24px; }
 :root[data-platform="android"] .choice { min-height: 40px; }
 :root[data-platform="android"] .passphrase-box { margin-left: 0; }
-:root[data-platform="android"] nav a:hover, :root[data-platform="android"] button:hover:not(:disabled) { background: inherit; }
 :root[data-platform="android"] .manual { padding: 4px 16px 16px; }
 
 @media print {
