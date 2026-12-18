@@ -4,6 +4,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod store;
+mod owner;
 mod qr;
 mod temp;
 
@@ -207,6 +208,38 @@ fn load_import(text: &str, current: Option<SecretString>) -> CmdResult<SecretStr
 #[tauri::command]
 async fn recipient_qr(recipient: String) -> CmdResult<qr::QrView> {
     qr::for_recipient(&recipient)
+}
+
+/// Confirms it's the device's owner before revealing or changing the private key (D-038).
+#[tauri::command]
+async fn confirm_owner(app: AppHandle, title: String, reason: String) -> CmdResult<owner::Owner> {
+    #[cfg(target_os = "android")]
+    return blocking(move || app.state::<android::Bridge>().confirm_owner(&title, &reason)).await;
+    #[cfg(windows)]
+    {
+        let _ = title;
+        let window = app.webview_windows().into_values().next().and_then(|w| w.hwnd().ok());
+        return Ok(match window {
+            Some(hwnd) => {
+                // HWND isn't Send; pass it as an address to the blocking thread.
+                let raw = hwnd.0 as usize;
+                blocking(move || Ok(owner::confirm(windows::Win32::Foundation::HWND(raw as _), &reason))).await?
+            }
+            None => owner::Owner::NotSetUp,
+        });
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = (app, title);
+        return blocking(move || Ok(owner::confirm(&reason))).await;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (app, title, reason);
+        return blocking(|| Ok(owner::confirm())).await;
+    }
+    #[allow(unreachable_code)]
+    Ok(owner::Owner::NotSetUp)
 }
 
 /// A private key transfer (D-035): the one-time code to show and the QR code holding the key
@@ -925,6 +958,7 @@ pub fn run() {
             recipient_qr,
             secret_qr,
             start_transfer,
+            confirm_owner,
             share_text,
             pick_picture,
             decode_qr,

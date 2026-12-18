@@ -70,6 +70,7 @@ function myKeyCard(ctx: Ctx): HTMLElement {
   const transfer = h("button", { type: "button" }, t("keys.transfer"));
   transfer.addEventListener("click", () =>
     busy(transfer, out, async () => {
+      if (!(await confirmOwner(t("owner.reason.transfer"), out))) return;
       const p = await askPassphrase(t("keys.transfer"), t("keys.transfer.prompt"));
       if (!p) return;
       showTransfer(await api.startTransfer(p));
@@ -79,6 +80,7 @@ function myKeyCard(ctx: Ctx): HTMLElement {
   const backup = h("button", { type: "button" }, t("keys.backup"));
   backup.addEventListener("click", () =>
     busy(backup, out, async () => {
+      if (!(await confirmOwner(t("owner.reason.backup"), out))) return;
       const p = await askPassphrase(t("keys.backup.title"), t("keys.backup.prompt"));
       if (!p) return;
       setBackupKey(await api.revealSecretKey(p));
@@ -89,6 +91,7 @@ function myKeyCard(ctx: Ctx): HTMLElement {
   const exportBtn = h("button", { type: "button" }, t("keys.export"));
   exportBtn.addEventListener("click", () =>
     busy(exportBtn, out, async () => {
+      if (!(await confirmOwner(t("owner.reason.export"), out))) return;
       const where = await api.exportProtectedKey(t("dialog.exportKey"));
       if (where) out.append(notice("ok", t("keys.exported"), t("keys.exported.detail", { path: where })));
     }),
@@ -97,6 +100,7 @@ function myKeyCard(ctx: Ctx): HTMLElement {
   const change = h("button", { type: "button" }, t("keys.change"));
   change.addEventListener("click", () =>
     busy(change, out, async () => {
+      if (!(await confirmOwner(t("owner.reason.change"), out))) return;
       const title = t("keys.change.title");
       const old = await askPassphrase(title, t("keys.change.current"), t("keys.change.currentLabel"));
       if (!old) return;
@@ -138,6 +142,22 @@ async function showKeyQr(title: string, subtitle: string, key: string): Promise<
     body: [h("details", {}, h("summary", {}, t("keys.qr.text")), text), note],
     actions: [shareTextButton(key, (copied) => copied && note.replaceChildren(notice("ok", t("keys.copied.short"))))],
   });
+}
+
+let notedNoLock = false;
+
+/**
+ * Asks the OS to confirm it's the device's owner before the private key is revealed or changed
+ * (D-038). False if the person cancelled. Without a screen lock it goes on, noting it once.
+ */
+async function confirmOwner(reason: string, out: HTMLElement): Promise<boolean> {
+  const result = await api.confirmOwner(t("owner.title"), reason);
+  if (result === "cancelled") return false;
+  if (result === "notSetUp" && !notedNoLock) {
+    notedNoLock = true;
+    out.append(notice("info", t("owner.notSetUp")));
+  }
+  return true;
 }
 
 /** How long the private key QR code stays on screen (D-035). */

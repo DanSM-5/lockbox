@@ -1,6 +1,8 @@
 package io.github.dansm5.lockbox
 
 import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -13,7 +15,12 @@ import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -63,6 +70,12 @@ class PrintArgs {
 class ShareTextArgs {
     var text: String = ""
     var title: String = "Lockbox"
+}
+
+@InvokeArg
+class OwnerArgs {
+    var title: String = "Lockbox"
+    var reason: String = ""
 }
 
 @InvokeArg
@@ -205,6 +218,41 @@ class LockboxPlugin(private val activity: Activity) : Plugin(activity) {
         bitmap.recycle()
         return QrDecode.fromPixels(w, h, pixels)
     }
+
+    // ---------- confirming it's the owner (D-038) ----------
+
+    /** Fingerprint, face or the screen lock: `{result}` is confirmed, notSetUp or cancelled. */
+    @Command
+    fun confirmOwner(invoke: Invoke) {
+        val args = invoke.parseArgs(OwnerArgs::class.java)
+        activity.runOnUiThread {
+            val keyguard = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            val host = activity as? FragmentActivity
+            if (!keyguard.isDeviceSecure || host == null) return@runOnUiThread owner(invoke, "notSetUp")
+            val callback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) =
+                    owner(invoke, "confirmed")
+
+                override fun onAuthenticationError(code: Int, message: CharSequence) = owner(
+                    invoke,
+                    when (code) {
+                        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL, BiometricPrompt.ERROR_HW_NOT_PRESENT,
+                        BiometricPrompt.ERROR_HW_UNAVAILABLE -> "notSetUp"
+                        else -> "cancelled"
+                    },
+                )
+                // onAuthenticationFailed: one wrong finger; the prompt stays open for another try.
+            }
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(args.title)
+                .setSubtitle(args.reason)
+                .setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
+                .build()
+            BiometricPrompt(host, ContextCompat.getMainExecutor(activity), callback).authenticate(info)
+        }
+    }
+
+    private fun owner(invoke: Invoke, result: String) = invoke.resolve(JSObject().put("result", result))
 
     // ---------- system bars ----------
 

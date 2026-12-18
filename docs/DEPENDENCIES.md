@@ -24,6 +24,12 @@ runtime npm dependency.
 | `serde_json` | app | normal | 1 | MIT OR Apache-2.0 | `settings.json` (already required by Tauri) | Compiled in |
 | `qrcode` | app | normal | 0.15 | MIT OR Apache-2.0 | Making QR codes for sharing keys (D-034); `std` only, no image or SVG features, so no dependencies | Pure Rust, compiled in |
 | `rqrr` | app (desktop; dev everywhere) | normal / dev | 0.11 | (MIT OR Apache-2.0) AND ISC | Reading QR codes from pictures on desktop (D-037; the WebView decodes the picture) and in tests; no default features (no image crate) | Pure Rust, compiled in (not on Android) |
+| `windows` | app (Windows) | normal | 0.62 | MIT OR Apache-2.0 | Windows Hello before revealing the private key (D-038; features `Security_Credentials_UI`, `Win32_System_WinRT`); already used by Tauri | Compiled in; Windows only |
+| `windows-future` | app (Windows) | normal | 0.3 | MIT OR Apache-2.0 | Waiting for the Windows Hello result; already used by `windows` | Compiled in; Windows only |
+| `objc2` | app (macOS) | normal | 0.6 | MIT | Objective-C calls for Touch ID (D-038); already used by Tauri | Compiled in; macOS only |
+| `objc2-foundation` | app (macOS) | normal | 0.3 | MIT | `NSString`/`NSError` for Touch ID; already used by Tauri | Compiled in; macOS only |
+| `objc2-local-authentication` | app (macOS) | normal | 0.3 | MIT | Touch ID or the account password (`LAContext`, D-038); the only crate this adds | Compiled in; macOS only; system framework |
+| `block2` | app (macOS) | normal | 0.6 | MIT | The reply callback for Touch ID; already used by Tauri | Compiled in; macOS only |
 | `tauri-build` | app | build | 2.8 | Apache-2.0 OR MIT | Build script: embeds config, icons and the UI | Build time only |
 
 `lockbox-cli` and `lockbox-ffi` depend only on `lockbox-core` (argument parsing, JSON output and
@@ -69,6 +75,7 @@ these from Google's Maven and Maven Central; versions are pinned in the Gradle f
 | `androidx.activity:activity-ktx` | 1.10.1 | Apache-2.0 | Edge-to-edge and activity results (Tauri, dialog plugin) | In the APK |
 | `com.google.android.material:material` | 1.12.0 | Apache-2.0 | App theme (template) | In the APK |
 | `androidx.lifecycle:lifecycle-process` | 2.10.0 | Apache-2.0 | App lifecycle events (Tauri) | In the APK |
+| `androidx.biometric:biometric` | 1.1.0 | Apache-2.0 | Fingerprint, face or screen lock before revealing the private key (D-038); 1.4 needs compileSdk 36.1 | In the APK |
 | `com.google.zxing:core` | 3.5.4 | Apache-2.0 | Reading QR codes from pictures and the camera (D-037); pure Java, no Google services | In the APK |
 | `junit:junit` | 4.13.2 | EPL-1.0 | JVM unit tests | Test only |
 

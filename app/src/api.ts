@@ -111,6 +111,9 @@ export const api = {
   /** The text of a key file the person picks, or null if they closed the picker. */
   recipientQr: (recipient: string) => call<QrView>("recipient_qr", { recipient }),
   secretQr: (text: string) => call<QrView>("secret_qr", { text }),
+  /** Asks the OS to confirm it's the device's owner (D-038). */
+  confirmOwner: (title: string, reason: string) =>
+    call<"confirmed" | "notSetUp" | "cancelled">("confirm_owner", { title, reason }),
   /** A one-time key transfer (D-035): the code to show and the QR code. */
   startTransfer: (passphrase: string) => call<{ code: string; qr: QrView }>("start_transfer", { passphrase }),
   classifyScan: (text: string) => call<ScanView>("classify_scan", { text }),

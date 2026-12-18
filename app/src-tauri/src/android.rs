@@ -108,6 +108,16 @@ impl Bridge {
         Ok((r.cancelled, r.text))
     }
 
+    /// Fingerprint, face or screen lock (D-038).
+    pub fn confirm_owner(&self, title: &str, reason: &str) -> CmdResult<crate::owner::Owner> {
+        #[derive(serde::Deserialize)]
+        struct Reply {
+            result: String,
+        }
+        let r: Reply = self.call("confirmOwner", json!({ "title": title, "reason": reason }))?;
+        Ok(crate::owner::Owner::from_name(&r.result))
+    }
+
     pub fn set_system_bars(&self, dark: bool) -> CmdResult<()> {
         let _: serde_json::Value = self.call("setSystemBars", json!({ "dark": dark }))?;
         Ok(())
