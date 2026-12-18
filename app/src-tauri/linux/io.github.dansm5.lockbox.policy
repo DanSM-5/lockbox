@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lockbox asks the user for their own password before showing or changing their private key
+     (decision D-038). Installed by the .deb and .rpm packages. -->
+<policyconfig>
+  <vendor>Lockbox</vendor>
+  <vendor_url>https://github.com/DanSM-5/lockbox</vendor_url>
+  <action id="io.github.dansm5.lockbox.confirm-owner">
+    <description>Confirm it's you before Lockbox shows or changes your private key</description>
+    <description xml:lang="es">Confirmar que eres tú antes de que Lockbox muestre o cambie tu clave privada</description>
+    <message>Lockbox needs your password to show or change your private key.</message>
+    <message xml:lang="es">Lockbox necesita tu contraseña para mostrar o cambiar tu clave privada.</message>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

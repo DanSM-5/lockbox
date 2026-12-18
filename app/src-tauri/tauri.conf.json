@@ -45,6 +45,10 @@
         "mimeType": "application/x-age-encrypted"
       }
     ],
+    "linux": {
+      "deb": { "files": { "/usr/share/polkit-1/actions/io.github.dansm5.lockbox.policy": "linux/io.github.dansm5.lockbox.policy" } },
+      "rpm": { "files": { "/usr/share/polkit-1/actions/io.github.dansm5.lockbox.policy": "linux/io.github.dansm5.lockbox.policy" } }
+    },
     "windows": {
       "wix": {
         "language": "en-US"
