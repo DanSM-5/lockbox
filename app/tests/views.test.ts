@@ -25,7 +25,7 @@ test("unlock warnings are described in the UI language", () => {
   setLanguage("en");
   assert.equal(
     describeWarning({ kind: "renamed", path: "a/CON", to: "a/_CON" }),
-    "Renamed a/CON to a/_CON: the name isn't allowed on this computer.",
+    "Renamed a/CON to a/_CON: the name isn't allowed on this device.",
   );
   setLanguage("es");
   assert.match(describeWarning({ kind: "unsafePath", path: "../x", to: null }), /^Se omitió \.\.\/x/);

@@ -24,6 +24,8 @@ let rerender: (() => void) | null = null;
 /** Opens a file for unlocking (from the picker, drag and drop or a double-click). */
 export async function openForUnlock(path: string): Promise<void> {
   const needed = state.file?.needs;
+  // Android: drop the copy of the previous file (D-025). Ignored on desktop.
+  if (state.path && state.path !== path) void api.discardTemp([state.path]).catch(() => undefined);
   state.path = path;
   state.file = null;
   state.error = null;
@@ -59,7 +61,7 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
   if (state.file) {
     fileCard.append(h("p", { class: "path" }, h("strong", {}, state.file.name), " ", h("span", { class: "muted" }, formatBytes(state.file.size))));
   } else {
-    fileCard.append(h("p", { class: "empty" }, t("unlock.empty")));
+    fileCard.append(h("p", { class: "empty" }, t(ctx.info.platform === "android" ? "unlock.empty.android" : "unlock.empty")));
   }
   if (state.error) fileCard.append(errorNotice(state.error));
   fileCard.append(choose);
@@ -108,7 +110,9 @@ export function renderUnlock(root: HTMLElement, ctx: Ctx): void {
     }),
   );
   destCard.append(change);
-  root.append(destCard);
+  // On Android the folder is chosen after unlocking (D-025).
+  const android = ctx.info.platform === "android";
+  if (!android) root.append(destCard);
 
   const request = (): OpenRequest | null => {
     const value = secret?.value ?? "";
@@ -163,14 +167,11 @@ function showUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
   state.file = null;
   state.path = "";
   state.secret = "";
-  const warnings = r.warnings.length
-    ? h(
-        "details",
-        { class: "warnings" },
-        h("summary", {}, tn("unlock.attention", r.warnings.length)),
-        h("ul", {}, ...r.warnings.map((w) => h("li", {}, describeWarning(w)))),
-      )
-    : h("span", {});
+  if (ctx.info.platform === "android") {
+    showSaveUnlocked(root, ctx, r);
+    return;
+  }
+  const warnings = warningsList(r.warnings);
   root.replaceChildren(
     h("h1", {}, t("unlock.done")),
     notice("ok", tn("unlock.done.summary", r.files), r.output),
@@ -182,6 +183,38 @@ function showUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
       h("button", { type: "button", class: "primary", onclick: () => void api.openPath(r.output) }, t("unlock.openFolder")),
     ),
   );
+}
+
+/** Android: the files were unlocked in app storage; the person picks the folder to put them in. */
+function showSaveUnlocked(root: HTMLElement, ctx: Ctx, r: UnlockResult): void {
+  const status = h("div", { class: "messages" });
+  const saveButton = h("button", { type: "button", class: "primary" }, t("unlock.saveNow"));
+  const finish = h("button", { type: "button" }, t("common.finish"));
+  finish.addEventListener("click", () => {
+    // The unlocked copy sits next to the copy of the locked file: both go.
+    void api.discardTemp([r.output]);
+    ctx.go("home");
+  });
+  const save = () =>
+    busy(saveButton, status, async () => {
+      const place = await api.exportFolder(r.output);
+      if (place) {
+        status.append(notice("ok", t("unlock.saved", { place })));
+        saveButton.hidden = true;
+        finish.classList.add("primary");
+      } else {
+        status.append(notice("info", t("unlock.notSaved")));
+      }
+    });
+  saveButton.addEventListener("click", () => void save());
+  root.replaceChildren(
+    h("h1", {}, t("unlock.done")),
+    notice("ok", tn("unlock.done.count", r.files)),
+    warningsList(r.warnings),
+    status,
+    h("div", { class: "actions" }, finish, saveButton),
+  );
+  void save();
 }
 
 function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
@@ -197,6 +230,17 @@ function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
     ),
     h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: () => rerender?.() }, t("common.back"))),
   );
+}
+
+function warningsList(warnings: UnlockWarning[]): HTMLElement {
+  return warnings.length
+    ? h(
+        "details",
+        { class: "warnings" },
+        h("summary", {}, tn("unlock.attention", warnings.length)),
+        h("ul", {}, ...warnings.map((w) => h("li", {}, describeWarning(w)))),
+      )
+    : h("span", {});
 }
 
 /** An unlock warning in the UI language. */

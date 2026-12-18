@@ -32,6 +32,7 @@ export function renderHome(root: HTMLElement, ctx: Ctx): void {
         h("span", { class: "big-hint" }, t("home.unlock.hint")),
       ),
     ),
-    h("p", { class: "drop-hint" }, t("home.drop")),
+    // There is no drag and drop on Android.
+    ...(ctx.info.platform === "android" ? [] : [h("p", { class: "drop-hint" }, t("home.drop"))]),
   );
 }

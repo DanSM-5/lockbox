@@ -68,6 +68,8 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
     }
   };
   const compression = state.compression ?? getPreference(PREFERENCES.compression);
+  // On Android files are added with pickers only, and the locked file is saved afterwards (D-025).
+  const android = ctx.info.platform === "android";
   const out = h("div", { class: "messages" });
 
   // --- What to lock
@@ -105,7 +107,7 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
     "section",
     { class: "card" },
     h("h2", {}, t("lock.what")),
-    state.items.length ? list : h("p", { class: "empty" }, t("lock.empty")),
+    state.items.length ? list : h("p", { class: "empty" }, t(android ? "lock.empty.android" : "lock.empty")),
     state.skipped.length ? notice("info", t("lock.alreadyIncluded", { names: state.skipped.join(", ") })) : null,
     h(
       "div",
@@ -252,24 +254,30 @@ export function renderLock(root: HTMLElement, ctx: Ctx): void {
     }
   }
 
-  root.append(h("h1", {}, t("lock.title")), what, who, compCard, where, out, h("div", { class: "actions" }, lockButton));
+  root.append(h("h1", {}, t("lock.title")), what, who, compCard, ...(android ? [] : [where]), out, h("div", { class: "actions" }, lockButton));
   if (state.items.length && !state.outName) {
     void suggest(compression).then(() => rerender?.(), (e) => out.append(errorNotice(e)));
   }
 }
 
 function showDone(root: HTMLElement, ctx: Ctx, r: LockResult): void {
+  const inputs = state.items.map((i) => i.path);
   state.items = [];
   state.outName = "";
   state.outChosen = false;
   state.recipients = null;
+  const summary = notice(
+    "ok",
+    t("lock.done.summary", { files: formatFiles(r.files), name: baseName(r.output) }),
+    t("lock.done.detail", { before: formatBytes(r.bytesIn), after: formatBytes(r.bytesOut) }),
+  );
+  if (ctx.info.platform === "android") {
+    showSaveLocked(root, ctx, r, summary, inputs);
+    return;
+  }
   root.replaceChildren(
     h("h1", {}, t("lock.done")),
-    notice(
-      "ok",
-      t("lock.done.summary", { files: formatFiles(r.files), name: baseName(r.output) }),
-      t("lock.done.detail", { before: formatBytes(r.bytesIn), after: formatBytes(r.bytesOut) }),
-    ),
+    summary,
     h(
       "div",
       { class: "actions" },
@@ -277,4 +285,30 @@ function showDone(root: HTMLElement, ctx: Ctx, r: LockResult): void {
       h("button", { type: "button", class: "primary", onclick: () => ctx.go("home") }, t("common.finish")),
     ),
   );
+}
+
+/** Android: the copies of the inputs go, then the person chooses where the locked file is saved. */
+function showSaveLocked(root: HTMLElement, ctx: Ctx, r: LockResult, summary: HTMLElement, inputs: string[]): void {
+  void api.discardTemp(inputs);
+  const status = h("div", { class: "messages" });
+  const saveButton = h("button", { type: "button", class: "primary" }, t("lock.saveNow"));
+  const finish = h("button", { type: "button" }, t("common.finish"));
+  finish.addEventListener("click", () => {
+    void api.discardTemp([r.output]);
+    ctx.go("home");
+  });
+  const save = () =>
+    busy(saveButton, status, async () => {
+      const name = await api.saveFile(r.output);
+      if (name) {
+        status.append(notice("ok", t("lock.saved", { name })));
+        saveButton.hidden = true;
+        finish.classList.add("primary");
+      } else {
+        status.append(notice("info", t("lock.notSaved")));
+      }
+    });
+  saveButton.addEventListener("click", () => void save());
+  root.replaceChildren(h("h1", {}, t("lock.done")), summary, status, h("div", { class: "actions" }, finish, saveButton));
+  void save();
 }

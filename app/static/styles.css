@@ -45,6 +45,10 @@ h1 { font-size: 1.7rem; margin: 0.2em 0 0.8em; }
 h2 { font-size: 1.15rem; margin: 0 0 0.6em; }
 a { color: var(--accent); }
 code, .key, pre { font-family: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", monospace; }
+/* Long paths and keys wrap instead of widening the page (on phones that zooms the whole page out). */
+main { overflow-wrap: break-word; }
+code, .path, .key { overflow-wrap: anywhere; }
+button { overflow-wrap: normal; }
 
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 8px; top: 8px; z-index: 10; background: var(--surface); padding: 8px; }
@@ -154,8 +158,59 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .manual h1 { margin-top: 0.6em; }
 .manual h2 { margin-top: 1.4em; }
 .manual pre { background: var(--bg); padding: 10px 14px; border-radius: 8px; overflow-x: auto; }
-.manual table { border-collapse: collapse; }
+.manual table { border-collapse: collapse; display: block; max-width: 100%; overflow-x: auto; }
 .manual th, .manual td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
+
+/* ---------- Android (D-028) ----------
+   A tab bar (icon + label) at the bottom, or at the top under the app name, chosen in Settings.
+   The app draws edge to edge, so bars keep clear of the status bar and gesture area with the
+   safe-area insets. */
+nav .nav-icon { display: none; }
+:root[data-platform="android"] { --tabbar: 62px; }
+/* Belt and braces: nothing may make the page wider than the screen. */
+:root[data-platform="android"], :root[data-platform="android"] body { overflow-x: hidden; }
+:root[data-platform="android"] .topbar {
+  position: sticky; top: 0; z-index: 5;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
+}
+:root[data-platform="android"] .brand { font-size: 1.1rem; }
+:root[data-platform="android"] .brand img { width: 28px; height: 28px; }
+:root[data-platform="android"] nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  /* Tabs grow from their label's width, so a long label ("Desbloquear") gets more room. */
+  display: flex; gap: 0;
+  padding: 6px 2px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  background: var(--surface); border-top: 1px solid var(--border);
+}
+:root[data-platform="android"] nav a {
+  flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px; border-radius: 14px; font-size: 0.72rem; min-width: 0;
+}
+:root[data-platform="android"] nav a span {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+:root[data-platform="android"] nav .nav-icon { display: block; width: 24px; height: 24px; }
+:root[data-platform="android"] main {
+  padding: 16px 14px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 24px);
+}
+:root[data-platform="android"][data-nav="top"] .topbar { flex-direction: column; align-items: stretch; gap: 6px; padding-bottom: 4px; }
+:root[data-platform="android"][data-nav="top"] nav { position: static; padding: 0; border-top: 0; background: none; }
+:root[data-platform="android"][data-nav="top"] main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+
+/* Touch: bigger targets, full-width actions, no hover cues. */
+:root[data-platform="android"] h1 { font-size: 1.45rem; }
+:root[data-platform="android"] .card { padding: 16px; }
+:root[data-platform="android"] button { min-height: 46px; }
+:root[data-platform="android"] button.icon, :root[data-platform="android"] button.link { min-height: 40px; min-width: 40px; }
+:root[data-platform="android"] .actions > button { flex: 1 1 auto; }
+:root[data-platform="android"] .row > button { flex: 1 1 auto; }
+:root[data-platform="android"] button.big { padding: 24px 16px; }
+:root[data-platform="android"] .big-icon { font-size: 2.4rem; }
+:root[data-platform="android"] .choice input { width: 24px; height: 24px; }
+:root[data-platform="android"] .choice { min-height: 40px; }
+:root[data-platform="android"] .passphrase-box { margin-left: 0; }
+:root[data-platform="android"] nav a:hover, :root[data-platform="android"] button:hover:not(:disabled) { background: inherit; }
+:root[data-platform="android"] .manual { padding: 4px 16px 16px; }
 
 @media print {
   .no-print, .topbar { display: none !important; }

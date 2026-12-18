@@ -94,6 +94,9 @@ async function start(): Promise<void> {
     return;
   }
   loadPreferences(info.preferences);
+  // Android gets the tab bar layout (D-028); CSS and the theme key off these attributes.
+  document.documentElement.dataset.platform = info.platform;
+  document.documentElement.dataset.nav = getPreference(PREFERENCES.navPosition);
   applyLanguage();
   applyTheme(getPreference(PREFERENCES.theme));
   onPreferenceChange((key) => {
@@ -102,6 +105,8 @@ async function start(): Promise<void> {
       render();
     } else if (key === PREFERENCES.theme.key) {
       applyTheme(getPreference(PREFERENCES.theme));
+    } else if (key === PREFERENCES.navPosition.key) {
+      document.documentElement.dataset.nav = getPreference(PREFERENCES.navPosition);
     }
   });
   window.addEventListener("hashchange", render);

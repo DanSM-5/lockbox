@@ -14,6 +14,8 @@ export interface Contact {
 
 export interface AppInfo {
   version: string;
+  /** Android gets its own file flow (D-025) and layout (D-028). */
+  platform: "android" | "desktop";
   configDir: string;
   hasKey: boolean;
   myPublicKey: string | null;
@@ -108,6 +110,14 @@ export const api = {
     call<string | null>("pick_locked_file", { title, lockedFiles, allFiles }),
   pickFolder: (title: string, start: string | null) => call<string | null>("pick_folder", { title, start }),
   pickSaveFile: (title: string, dir: string, name: string) => call<string | null>("pick_save_file", { title, dir, name }),
+
+  // Android only (D-025): results are made in app storage, then saved where the person chooses.
+  /** Returns the name it was saved as, or null if the picker was closed. */
+  saveFile: (path: string) => call<string | null>("save_file", { path }),
+  /** Returns where the folder was saved, or null if the picker was closed. */
+  exportFolder: (path: string) => call<string | null>("export_folder", { path }),
+  discardTemp: (paths: string[]) => call<void>("discard_temp", { paths }),
+  setSystemBars: (dark: boolean) => call<void>("set_system_bars", { dark }),
 
   describe: (paths: string[]) => call<Item[]>("describe", { paths }),
   suggestOutput: (inputs: string[], compression: Compression) =>

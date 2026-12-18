@@ -15,6 +15,7 @@ export function renderSettings(root: HTMLElement, ctx: Ctx): void {
     v === "system" ? t("settings.language.system", { name: systemLanguage.nativeName }) : LANGUAGES.find((l) => l.code === v)!.nativeName,
   );
   const theme = select(PREFERENCES.theme, "settings-theme", out, (v) => t(`settings.theme.${v}`));
+  const nav = select(PREFERENCES.navPosition, "settings-nav", out, (v) => t(`settings.nav.${v}`));
   const compression = select(PREFERENCES.compression, "settings-compression", out, (v) => t(`compression.${v}` as MessageKey));
   const compressionHint = h("p", { class: "muted", id: "settings-compression-hint" }, t("settings.compression.hint"));
   compression.setAttribute("aria-describedby", compressionHint.id);
@@ -27,6 +28,7 @@ export function renderSettings(root: HTMLElement, ctx: Ctx): void {
       h("h2", {}, t("settings.appearance")),
       field("settings-language", t("settings.language"), language),
       field("settings-theme", t("settings.theme"), theme),
+      ctx.info.platform === "android" ? field("settings-nav", t("settings.nav"), nav) : null,
     ),
     h(
       "section",

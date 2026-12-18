@@ -32,6 +32,7 @@ const KNOWN = new Set([
   "duplicate",
   "missingLabel",
   "io",
+  "noSpace",
 ]);
 const WITH_DETAIL = new Set(["io", "invalidKey"]);
 

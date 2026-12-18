@@ -2,6 +2,7 @@
 // preference can't be read, light is used.
 
 import type { ThemePref } from "./preferences.ts";
+import { api } from "./api.ts";
 import { tauriOrNull } from "./tauri.ts";
 
 export type Theme = "light" | "dark";
@@ -15,7 +16,10 @@ const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-sche
 let current: ThemePref = "system";
 
 function paint(): void {
-  document.documentElement.dataset["theme"] = resolveTheme(current, media ? media.matches : null);
+  const theme = resolveTheme(current, media ? media.matches : null);
+  document.documentElement.dataset["theme"] = theme;
+  // Android draws under the system bars; their icons must contrast with the page (D-028).
+  if (document.documentElement.dataset["platform"] === "android") void api.setSystemBars(theme === "dark").catch(() => undefined);
 }
 
 /** Applies a theme preference to the page and to the native window frame. */

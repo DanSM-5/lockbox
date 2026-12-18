@@ -20,11 +20,14 @@ function preference<T extends string>(key: string, values: readonly T[], fallbac
 
 export type LanguagePref = "system" | LanguageCode;
 export type ThemePref = "system" | "light" | "dark";
+export type NavPositionPref = "bottom" | "top";
 
 export const PREFERENCES = {
   language: preference<LanguagePref>("language", ["system", ...LANGUAGES.map((l) => l.code)], "system"),
   theme: preference<ThemePref>("theme", ["system", "light", "dark"], "system"),
   compression: preference<Compression>("compression", COMPRESSIONS.map((c) => c.value), "gzip"),
+  /** Where the tab bar sits on Android (D-028); not shown on desktop. */
+  navPosition: preference<NavPositionPref>("navPosition", ["bottom", "top"], "bottom"),
 };
 
 /** A stored value if it's still allowed (settings may come from another version), else the default. */
