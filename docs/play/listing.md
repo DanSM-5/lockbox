@@ -11,7 +11,10 @@ Limits: title 30, short description 80, full description 4000 characters
 - **Website:** <https://github.com/DanSM-5/lockbox>
 - **Contact email:** entered in Play Console only, never in this repository.
 - **Graphics:** [`icon-512.png`](icon-512.png), feature graphic [English](feature-graphic.en.png) and [Spanish](feature-graphic.es.png) (sources in [`src/`](src), rendered with `rsvg-convert` from `shell.nix`),
-  screenshots in [`screenshots/en`](screenshots/en) and [`screenshots/es`](screenshots/es).
+  screenshots in [`screenshots/en`](screenshots/en) and [`screenshots/es`](screenshots/es):
+  1080×2160 (Play allows at most 2:1), light theme, in this order: home, Lock (files), Lock (who
+  can open it), Unlock, What's inside, Keys, public key QR. They show only test keys and made-up
+  sample files, taken over DevTools from a debug build.
 
 ## English (default)
 
