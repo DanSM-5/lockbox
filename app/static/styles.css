@@ -138,6 +138,7 @@ ul.listing li { padding: 2px 0; word-break: break-all; display: flex; gap: 6px; 
 ul.listing li .muted { white-space: nowrap; }
 ul.listing li .grow { word-break: normal; overflow-wrap: anywhere; }
 .path { word-break: break-all; }
+.path .muted { white-space: nowrap; }
 
 .notice { border-radius: 10px; padding: 12px 16px; margin: 12px 0; border: 1px solid; }
 .notice p { margin: 0; }
