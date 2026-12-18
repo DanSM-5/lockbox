@@ -4,6 +4,44 @@ All notable changes to Lockbox. Each section is generated from the conventional 
 the previous release by `scripts/version.mjs set` (decision D-017), and may be edited by hand
 before the release is tagged.
 
+## 1.0.1 — 2026-12-18
+
+### Features
+
+- **app:** import a key from a file (40952c8)
+- **android:** share files to Lockbox and print the key backup (559dd9e)
+- **app:** phone layout and Android save steps (a184957)
+- **android:** copy files through app storage with our own plugin (87245b5)
+- **android:** add the Android project (6309e7a)
+- **app:** build the backend for Android (0aa33a8)
+
+### Fixes
+
+- **app:** keep tapped buttons readable and the top tab bar in view on phones (12d1fd4)
+- **android:** offer Lockbox in Open with for the types file managers give .age files (d8f1eb6)
+- **app:** make the phone's Back button close See what's inside (ee3507f)
+- **app:** hide WebView2's built-in password reveal button (f491b09)
+- **app:** keep the unlock passphrase while on the Unlock screen (3676266)
+
+### Documentation
+
+- describe the Android versionCode counter (3afba07)
+- describe Android signing, versions and release outputs (aaa3595)
+- note Android progress and testing without adb input (ae68d26)
+- add a build guide for Nix, Windows (Scoop) and Android (1665e9f)
+- list the Android dependencies and toolchain (3fa90fb)
+- plan the Android client and record its decisions (b6ac86b)
+
+### Build and packaging
+
+- treat the Android versionCode as a counter raised only for Play uploads (586838e)
+- build and sign the Android APK and AAB in the release workflow (847a5aa)
+- **android:** sign releases with the upload key and take the version from Cargo (c0f4208)
+- **android:** drop the unused instrumented-test dependencies (364b5ac)
+- use build tools 36.0.0, the version Gradle expects (e18cc69)
+- add an Android nix shell with SDK 36, NDK and JDK 17 (1c2cc75)
+- update GitHub actions to their Node 24 versions (ffe9309)
+
 ## 1.0.0 — 2026-12-17
 
 ### Features

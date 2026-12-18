@@ -1,7 +1,7 @@
 {
   "name": "lockbox-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lockbox desktop UI (vanilla TypeScript, no bundler)",
   "type": "module",
   "license": "MIT",
