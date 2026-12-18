@@ -4,6 +4,37 @@ All notable changes to Lockbox. Each section is generated from the conventional 
 the previous release by `scripts/version.mjs set` (decision D-017), and may be edited by hand
 before the release is tagged.
 
+## 1.0.2 — 2026-12-18
+
+### Features
+
+- **android:** scan key QR codes with the camera (b72080d)
+- **app:** confirm it's the owner before revealing or changing the private key (18de330)
+- **app:** move your key to another device with a one-time transfer code (5f704f1)
+- **app:** read keys from QR codes in pictures (f32a103)
+- **app:** show public keys and the backup key as QR codes (d35522a)
+- **core:** classify scanned QR text and transfer keys with one-time codes (bea84a7)
+
+### Fixes
+
+- **ui:** keep saved keys readable on narrow screens (d0e5aec)
+- **android:** give debug builds their own package through the Tauri config (94f217a)
+
+### Documentation
+
+- **play:** add the store listing, form answers and graphics (4970032)
+- add the privacy policy in English and Spanish (75a0936)
+- record no internet permission and the Play listing decisions (9304453)
+- describe sharing keys with QR codes and the OS check in the manual (128cd60)
+- defer the Play material to the end of the QR feature (8cc971e)
+- plan sharing keys by QR code and record its decisions (fabb8f5)
+
+### Build and packaging
+
+- **android:** ask for internet access in debug builds only (25fc168)
+- **linux:** install a polkit action for confirming it's the owner (c40f10e)
+- **android:** install debug builds next to the release app (4c822ff)
+
 ## 1.0.1 — 2026-12-18
 
 ### Features
