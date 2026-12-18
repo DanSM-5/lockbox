@@ -37,7 +37,7 @@ Notes, in case Google asks:
 | Privacy policy | <https://github.com/DanSM-5/lockbox/blob/master/docs/privacy.md> |
 | Ads | **No**, the app contains no ads |
 | App access | **All functionality is available without special access** (no login) |
-| Target audience | **18 and over** (managing family documents; not designed for children). Choosing an older group avoids the Families policy requirements without limiting who can install it. |
+| Target audience | **13 and over**: tick 13–15, 16–17 and 18 and over (D-041). No under-13 group, so the Families policy doesn't apply; the Everyone content rating still lets anyone install it. |
 | News app | **No** |
 | Health app | **No** |
 | Financial features | **None** |

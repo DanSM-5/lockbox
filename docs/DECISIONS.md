@@ -46,6 +46,7 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-038 | 2026-12-18 | OS authentication before revealing or changing the private key, on top of the passphrase | Accepted |
 | D-039 | 2026-12-18 | Android release builds have no internet permission | Accepted |
 | D-040 | 2026-12-18 | Play listing: title "Lockbox Encrypt", English and Spanish screenshots in the light theme | Accepted |
+| D-041 | 2026-12-18 | Play target audience: 13 and over | Accepted |
 
 ---
 
@@ -425,4 +426,13 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
   stays Lockbox). Screenshots come in an English and a Spanish set, in the light theme, taken
   with test keys and sample files only.
 - **Why:** plain "Lockbox" is shared by many apps; a short suffix helps people find it.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-041 — Play target audience
+
+- **Decision:** in Play Console's target audience form, Lockbox is for **13 and over** (13–15,
+  16–17, 18 and over). The content rating stays Everyone, so anyone can install it.
+- **Why:** Lockbox is made for families keeping documents, and it never has tracking, ads or
+  telemetry, nor cares who the user is or their age. Leaving out the under-13 groups avoids
+  the Families policy review without limiting who can install it.
 - **Agreed by:** project owner, 2026-12-18.
