@@ -133,7 +133,8 @@ ul.contacts li > .grow { flex: 1 1 14rem; }
 .contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
 .badge { font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 ul.listing { max-height: 50vh; overflow: auto; font-size: 0.92rem; }
-ul.listing li { padding: 2px 0; word-break: break-all; }
+ul.listing li { padding: 2px 0; word-break: break-all; display: flex; gap: 6px; align-items: baseline; }
+/* The name wraps in its own column; the size stays whole beside it. */
 ul.listing li .muted { white-space: nowrap; }
 .path { word-break: break-all; }
 

@@ -228,7 +228,7 @@ function showListing(root: HTMLElement, _ctx: Ctx, entries: ListEntry[]): void {
     h(
       "ul",
       { class: "listing" },
-      ...entries.map((e) => h("li", {}, h("span", { "aria-hidden": "true" }, e.isDir ? "📁 " : "📄 "), e.path, e.isDir ? "" : h("span", { class: "muted" }, `  ${formatBytes(e.size)}`))),
+      ...entries.map((e) => h("li", {}, h("span", { "aria-hidden": "true" }, e.isDir ? "📁" : "📄"), h("span", { class: "grow" }, e.path), e.isDir ? "" : h("span", { class: "muted" }, formatBytes(e.size)))),
     ),
     h("div", { class: "actions" }, h("button", { type: "button", class: "primary", onclick: closeSubview }, t("common.back"))),
   );
