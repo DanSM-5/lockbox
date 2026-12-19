@@ -20,3 +20,4 @@
 - [Android client](ANDROID.md): the plan for the Android app.
 - [Sharing keys by QR code](KEY-SHARING.md): the plan for QR codes and OS authentication.
 - [Google Play material](play/): store listing, form answers, graphics and screenshots.
+- [Backlog](BACKLOG.md): planned work not yet started (MSIX, OpenPGP).
