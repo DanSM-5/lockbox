@@ -2,7 +2,8 @@
 
 > Decisions are tracked in [DECISIONS.md](DECISIONS.md). A small desktop app that lets non-technical users (parents) put files and folders
 > into one encrypted file, and get them back out, without ever touching a terminal — while every
-> file it writes stays readable with the standard `age` / `gpg` + `tar` command-line tools.
+> file it writes stays readable with standard command-line tools (`age`, later an OpenPGP tool such
+> as `sq`, plus `tar`).
 
 ## 1. Summary
 
@@ -115,7 +116,7 @@ Key core traits (sketch):
 ```rust
 pub trait CipherBackend: Send + Sync {
     fn id(&self) -> Protocol;                       // Age, OpenPgp
-    fn extension(&self, armor: bool) -> &'static str; // "age" / "gpg" / "asc"
+    fn extension(&self, armor: bool) -> &'static str; // "age" / "pgp" / "asc"
     fn generate_key(&self, opts: &KeyGenOptions) -> Result<KeyPair>;
     fn encrypt<'a>(&self, to: &[Recipient], out: Box<dyn Write + 'a>) -> Result<Box<dyn FinishWrite + 'a>>;
     fn decrypt<'a>(&self, with: &[Identity], input: Box<dyn Read + 'a>) -> Result<Box<dyn Read + 'a>>;
@@ -169,7 +170,7 @@ standard tools can undo it from right to left:
 | xz | `name.tar.xz.age` | `age -d -i key.txt name.tar.xz.age \| tar -xJf -` |
 | bzip2 | `name.tar.bz2.age` | `age -d -i key.txt name.tar.bz2.age \| tar -xjf -` |
 | zstd | `name.tar.zst.age` | `age -d -i key.txt name.tar.zst.age \| tar --zstd -xf -` |
-| (OpenPGP) | `name.tar.gz.gpg` / `.asc` | `gpg -d name.tar.gz.gpg \| tar -xzf -` |
+| (OpenPGP) | `name.tar.gz.pgp` / `.asc` (extension not final) | `sq decrypt --recipient-file key.pgp name.tar.gz.pgp \| tar -xzf -` |
 
 Passphrase mode: `age -d name.tar.gz.age | tar -xzf -` (age prompts).
 
@@ -192,7 +193,7 @@ right shape is a separate "Export unencrypted copy as .zip" feature, not a compr
 ### 4.2 Decryption never trusts the extension
 
 On open, the core sniffs magic bytes: `age-encryption.org/v1` / `-----BEGIN AGE ENCRYPTED FILE-----`
-for age, OpenPGP packet tags for gpg; after decrypting, `1f 8b` (gzip), `fd 37 7a 58 5a 00` (xz),
+for age, OpenPGP packet tags (or `-----BEGIN PGP MESSAGE-----`) for OpenPGP; after decrypting, `1f 8b` (gzip), `fd 37 7a 58 5a 00` (xz),
 `BZh` (bzip2), `28 b5 2f fd` (zstd), else plain tar. Renamed files still open.
 
 ## 5. Keys
@@ -215,10 +216,15 @@ age is the friendliest choice here; the UI should lean on what it offers:
   recovery commands from §4 (the ~2,000-character post-quantum public key is left out; `age-keygen
   -y` recreates it). Also "Save protected copy" of `identity.age`. *Not built yet:* a QR code,
   and reminders until a backup is confirmed.
-- **OpenPGP (phase 2)**: generate/import via the pure-Rust `pgp` crate (no system GnuPG needed;
-  avoids Sequoia's LGPL + Nettle build on Windows). Offer "Export public/secret key (.asc)" so the
-  user can `gpg --import` and decrypt with stock `gpg`. Optionally detect an installed `gpg` and
-  use its keyring instead.
+- **OpenPGP (later)**: the OpenPGP standard, RFC 9580, is the only compatibility target: v6 keys
+  (Ed25519 + X25519, newest key types only) and SEIPD v2 messages, via the pure-Rust `pgp` crate
+  (no GnuPG install needed; avoids Sequoia's LGPL + Nettle build on Windows). GnuPG is not a
+  target: it follows LibrePGP and doesn't read v6 keys or SEIPD v2; recovery uses Sequoia's `sq`.
+  A setting picks the app's protocol (age by default); keys are separate per protocol and never
+  mixed in one file. Secret keys use OpenPGP's own passphrase protection so an exported `.asc`
+  imports into other OpenPGP tools; the user ID needs a name, the email is optional; no GnuPG
+  keyring integration at first. Agreed choices, open points and steps:
+  [BACKLOG.md](BACKLOG.md#openpgp-support).
 
 ## 6. Safety requirements for the core
 
@@ -343,7 +349,7 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 - **Unit** (core): codecs round-trip, sniffing, path sanitizer with a nasty-archive corpus
   (`../`, absolute, symlink escapes, Windows reserved names).
 - **Interop** (the promise of §4, tested both directions): lock with Lockbox → unlock with
-  `age -d | tar x`; lock with `tar cz | age -r` → unlock with Lockbox. Same for gpg in phase 2.
+  `age -d | tar x`; lock with `tar cz | age -r` → unlock with Lockbox. Same with `sq` for OpenPGP when it lands.
 - **Property tests** (`proptest`): random trees → lock → unlock → identical bytes, modes, names.
 - **FFI**: a C test program linked against the header, run by `cargo test`.
 - **UI**: pure TypeScript modules tested with Node's built-in `node:test` (no test framework
@@ -391,7 +397,7 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 5. ⏳ **Android client**: planned in [ANDROID.md](ANDROID.md) (D-023 to D-032).
 5b. ⏳ **Sharing keys by QR code**, with OS authentication: planned in
    [KEY-SHARING.md](KEY-SHARING.md) (D-034 to D-038).
-6. **OpenPGP backend**, context-menu integration, optional macOS.
+6. **OpenPGP backend** ([backlog](BACKLOG.md#openpgp-support)), context-menu integration, optional macOS.
 
 ## 12. Decisions
 
