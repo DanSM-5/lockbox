@@ -40,6 +40,10 @@
 }
 
 * { box-sizing: border-box; }
+/* An app, not a page: a sideways trackpad swipe must not slide the content or bounce it back.
+   Only on the root element: on body it would become the scroll container and the sticky header
+   would scroll away. */
+html { overflow-x: hidden; overscroll-behavior: none; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 main { max-width: 760px; margin: 0 auto; padding: 24px 20px 48px; }
 main:focus, main:focus-visible { outline: none; }
@@ -208,9 +212,6 @@ dialog.qr-view textarea { width: 100%; }
    safe-area insets. */
 nav .nav-icon { display: none; }
 :root[data-platform="android"] { --tabbar: 62px; }
-/* Belt and braces: nothing may make the page wider than the screen. Only on the root element:
-   on body it would become the scroll container and the sticky header would scroll away. */
-:root[data-platform="android"] { overflow-x: hidden; }
 :root[data-platform="android"] .topbar {
   position: sticky; top: 0; z-index: 5;
   padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
