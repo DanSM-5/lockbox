@@ -375,7 +375,8 @@ shell.nix                  # rust, node, webkitgtk, age, tar & codecs for intero
 - **Release**: commit, tag `vX.Y.Z`, push, then run the *Release* workflow
   (`.github/workflows/release.yml`) on the tag with *publish* ticked. It tests, builds every
   platform and opens a **draft** release with the files, `SHA256SUMS.txt` and the changelog
-  section as notes, marked pre-release below 1.0.0. Without *publish*, or on a branch or SHA,
+  section as notes, marked pre-release below 1.0.0. Installers are named
+  `Lockbox_<version>_<platform>.<ext>` (D-043). Without *publish*, or on a branch or SHA,
   the files are only attached to the workflow run.
 
 ## 11. Phases

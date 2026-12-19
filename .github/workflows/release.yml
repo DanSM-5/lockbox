@@ -187,6 +187,8 @@ jobs:
         working-directory: app
         shell: bash
         run: |
+          # The cache restores target/, installers from earlier versions included: start clean.
+          rm -rf "../target/${{ matrix.tauri_target }}/release/bundle"
           args=(--bundles "${{ matrix.bundles }}")
           if [ -n "${{ matrix.tauri_target }}" ]; then args+=(--target "${{ matrix.tauri_target }}"); fi
           npx tauri build "${args[@]}"
@@ -225,13 +227,22 @@ jobs:
       - name: Collect the installers
         shell: bash
         run: |
+          # One name for every installer: Lockbox_<version>_<platform>.<ext> (D-043).
           set -euo pipefail
           bundle="target/${{ matrix.tauri_target }}/release/bundle"
-          find "$bundle" -maxdepth 2 -type f \
-            \( -name '*.msi' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' -o -name '*.dmg' \) \
-            -exec cp {} release/ \;
+          found=0
+          for f in "$bundle"/*/*; do
+            case "$f" in
+              *.msi|*.AppImage|*.deb|*.rpm|*.dmg) ;;
+              *) continue ;;
+            esac
+            out="release/Lockbox_${VERSION}_${{ matrix.name }}.${f##*.}"
+            if [ -e "$out" ]; then echo "::error::two installers would be named $out"; exit 1; fi
+            cp "$f" "$out"
+            found=$((found + 1))
+          done
           ls -l release
-          test -n "$(ls release)"
+          test "$found" -gt 0
       - uses: actions/upload-artifact@v7
         with:
           name: lockbox-${{ matrix.name }}
