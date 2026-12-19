@@ -6,7 +6,7 @@
     "android": {
       "minSdkVersion": 24,
       "debugApplicationIdSuffix": ".debug",
-      "versionCode": 1
+      "versionCode": 2
     }
   }
 }

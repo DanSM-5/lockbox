@@ -4,6 +4,25 @@ All notable changes to Lockbox. Each section is generated from the conventional 
 the previous release by `scripts/version.mjs set` (decision D-017), and may be edited by hand
 before the release is tagged.
 
+## 1.0.3 — 2026-12-19
+
+### Fixes
+
+- **android:** keep the tab bar above the system buttons when the WebView reports no insets (89f6ad6)
+- **ui:** stop sideways trackpad swipes from sliding the window content (950ea64)
+- **ui:** keep a saved key's QR and remove buttons together and stripe the rows (a32af3e)
+
+### Documentation
+
+- **design:** target the OpenPGP standard rather than GnuPG (2806ab6)
+- **backlog:** target the OpenPGP standard, record the agreed choices and steps (0553a8a)
+- add a backlog with MSIX packaging and OpenPGP support (2dfc8c8)
+- focus the README on downloads and setup, move developer notes under docs/ (dda7e32)
+
+### Build and packaging
+
+- **release:** name installers by platform and drop stale ones from the cache (293205f)
+
 ## 1.0.2 — 2026-12-18
 
 ### Features
