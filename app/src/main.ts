@@ -1,6 +1,7 @@
 // Entry point: routing between screens, drag and drop, and files opened with the app.
 
 import { api } from "./api.ts";
+import { watchSystemBars } from "./bars.ts";
 import type { AppInfo } from "./api.ts";
 import { errorNotice } from "./dom.ts";
 import { resolveLanguage, setLanguage, translateStatic } from "./i18n/index.ts";
@@ -99,6 +100,7 @@ async function start(): Promise<void> {
   // Android gets the tab bar layout (D-028); CSS and the theme key off these attributes.
   document.documentElement.dataset.platform = info.platform;
   document.documentElement.dataset.nav = getPreference(PREFERENCES.navPosition);
+  if (info.platform === "android") watchSystemBars();
   applyLanguage();
   applyTheme(getPreference(PREFERENCES.theme));
   onPreferenceChange((key) => {

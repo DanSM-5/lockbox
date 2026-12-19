@@ -186,7 +186,7 @@ dialog.qr-view { width: min(640px, 96vw); max-height: 96vh; }
 dialog.qr-view textarea { width: 100%; }
 :root[data-platform="android"] dialog.qr-view {
   width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0;
-  padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
+  padding: calc(var(--safe-top) + 12px) 14px calc(var(--safe-bottom) + 12px);
 }
 :root[data-platform="android"] .qr-box { width: 100%; padding: 2px; }
 .backup-qr { margin: 16px 0; display: flex; gap: 16px; align-items: center; }
@@ -211,18 +211,28 @@ dialog.qr-view textarea { width: 100%; }
    The app draws edge to edge, so bars keep clear of the status bar and gesture area with the
    safe-area insets. */
 nav .nav-icon { display: none; }
-:root[data-platform="android"] { --tabbar: 62px; }
+:root[data-platform="android"] {
+  --tabbar: 62px;
+  /* The system bars: env() where the WebView supports it, else the sizes Android passes in
+     (bars.ts, D-042). Both may be set; they describe the same bars, so take the larger. */
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--bar-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--bar-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--bar-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--bar-left, 0px));
+}
+/* Landscape with the system buttons on one side: keep everything clear of them. */
+:root[data-platform="android"] body { padding-left: var(--safe-left); padding-right: var(--safe-right); }
 :root[data-platform="android"] .topbar {
   position: sticky; top: 0; z-index: 5;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 16px 8px;
+  padding: calc(var(--safe-top) + 8px) 16px 8px;
 }
 :root[data-platform="android"] .brand { font-size: 1.1rem; }
 :root[data-platform="android"] .brand img { width: 28px; height: 28px; }
 :root[data-platform="android"] nav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  position: fixed; left: var(--safe-left); right: var(--safe-right); bottom: 0; z-index: 5;
   /* Tabs grow from their label's width, so a long label ("Desbloquear") gets more room. */
   display: flex; gap: 0;
-  padding: 6px 2px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  padding: 6px 2px calc(var(--safe-bottom) + 6px);
   background: var(--surface); border-top: 1px solid var(--border);
 }
 :root[data-platform="android"] nav a {
@@ -234,11 +244,11 @@ nav .nav-icon { display: none; }
 }
 :root[data-platform="android"] nav .nav-icon { display: block; width: 24px; height: 24px; }
 :root[data-platform="android"] main {
-  padding: 16px 14px calc(var(--tabbar) + env(safe-area-inset-bottom, 0px) + 24px);
+  padding: 16px 14px calc(var(--tabbar) + var(--safe-bottom) + 24px);
 }
 :root[data-platform="android"][data-nav="top"] .topbar { flex-direction: column; align-items: stretch; gap: 6px; padding-bottom: 4px; }
 :root[data-platform="android"][data-nav="top"] nav { position: static; padding: 0; border-top: 0; background: none; }
-:root[data-platform="android"][data-nav="top"] main { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+:root[data-platform="android"][data-nav="top"] main { padding-bottom: calc(var(--safe-bottom) + 24px); }
 
 /* Touch: bigger targets, full-width actions, no hover cues. */
 :root[data-platform="android"] h1 { font-size: 1.45rem; }

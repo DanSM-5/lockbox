@@ -47,6 +47,8 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 | D-039 | 2026-12-18 | Android release builds have no internet permission | Accepted |
 | D-040 | 2026-12-18 | Play listing: title "Lockbox Encrypt", English and Spanish screenshots in the light theme | Accepted |
 | D-041 | 2026-12-18 | Play target audience: 13 and over | Accepted |
+| D-042 | 2026-12-18 | Android passes the system bar sizes to the page; the system buttons stay visible | Accepted |
+| D-043 | 2026-12-18 | Release files are named `Lockbox_<version>_<platform>.<ext>` | Accepted |
 
 ---
 
@@ -435,4 +437,26 @@ add a new entry. Details live in [DESIGN.md](DESIGN.md); this file is the index 
 - **Why:** Lockbox is made for families keeping documents, and it never has tracking, ads or
   telemetry, nor cares who the user is or their age. Leaving out the under-13 groups avoids
   the Families policy review without limiting who can install it.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-042 — System bars on Android
+
+- **Decision:** `MainActivity` reads the system bar and cutout sizes from Android and passes them
+  to the page (`LockboxBars.get()` at start, pushed again on every change). The CSS uses the
+  larger of those and `env(safe-area-inset-*)`. Lockbox does not hide the system buttons
+  (no immersive mode).
+- **Why:** on some phones (seen on a Huawei Mate X7) the WebView reports the insets as 0, so the
+  system buttons covered the tab bar. Hiding them would free space but put Back one swipe away,
+  which confuses the people Lockbox is made for.
+- **Agreed by:** project owner, 2026-12-18.
+
+## D-043 — Release file names
+
+- **Decision:** every installer in a release is named `Lockbox_<version>_<platform>.<ext>`, with
+  the platform as in the build matrix: `windows-x64`, `linux-x64`, `macos-universal`, `android`
+  (e.g. `Lockbox_1.0.3_windows-x64.msi`). The CLI archives keep
+  `lockbox-cli-<version>-<platform>`. The workflow deletes Tauri's bundle folder before building,
+  so installers left in the cached `target/` by earlier versions are never attached again.
+- **Why:** Tauri's names don't say the platform (`Lockbox_1.0.2_x64_en-US.msi`, `…_universal.dmg`),
+  and the 1.0.1 and 1.0.2 releases carried stale installers from the build cache.
 - **Agreed by:** project owner, 2026-12-18.
