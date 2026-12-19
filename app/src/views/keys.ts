@@ -293,8 +293,8 @@ function contactsCard(ctx: Ctx): HTMLElement {
             "div",
             { class: "contact-actions" },
             h("div", { class: "choice" }, always, h("label", { for: id }, t("keys.saved.always"))),
-            ...(c.kind === "invalid" ? [] : [qr]),
-            remove,
+            // QR and remove stay together if the row has to wrap.
+            h("div", { class: "contact-buttons" }, ...(c.kind === "invalid" ? [] : [qr]), remove),
           ),
         ),
       );

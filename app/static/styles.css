@@ -9,6 +9,7 @@
   --accent: #1d4fa3;
   --accent-text: #ffffff;
   --accent-soft: #e6eefb;
+  --stripe: #eef1f5;
   --ok: #1f7a3d;
   --ok-soft: #e7f5ec;
   --error: #b3261e;
@@ -31,6 +32,7 @@
   --accent: #6f9ff0;
   --accent-text: #0d1526;
   --accent-soft: #1c2a44;
+  --stripe: #272c33;
   --ok: #6cc98b;
   --ok-soft: #17301f;
   --error: #f2948c;
@@ -131,6 +133,10 @@ ul.items li > .muted { text-align: right; }
 ul.contacts li { flex-wrap: wrap; }
 ul.contacts li > .grow { flex: 1 1 14rem; }
 .contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.contact-buttons { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+/* Alternate rows, so each saved key reads as one block. */
+ul.contacts li { padding: 8px 10px; border-radius: 8px; border-bottom: 0; }
+ul.contacts li:nth-child(odd) { background: var(--stripe); }
 .badge { font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 ul.listing { max-height: 50vh; overflow: auto; font-size: 0.92rem; }
 ul.listing li { padding: 2px 0; word-break: break-all; display: flex; gap: 6px; align-items: baseline; }
